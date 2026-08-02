@@ -6,11 +6,12 @@ import type { Question } from '../../types/question';
 import type { TopicStatistic } from '../topics/topicStatistics';
 import {
   calculateDailyTrainingSummary,
+  createNextDailyTrainingPlan,
   getOrCreateDailyTrainingPlan,
   selectDailyTrainingQuestions,
 } from './dailyTrainingService';
 
-const questions: Question[] = Array.from({ length: 30 }, (_, index) => ({
+const questions: Question[] = Array.from({ length: 50 }, (_, index) => ({
   id: `q-${index}`,
   category: 'ABM',
   ticketNumber: 1,
@@ -131,5 +132,20 @@ describe('тренировка на сегодня', () => {
     );
     expect(second).toEqual(first);
     expect(second.questionIds).toHaveLength(20);
+  });
+
+  it('создаёт повторную тренировку с другими вопросами', async () => {
+    const now = new Date('2026-08-02T10:00:00.000Z');
+    const first = await getOrCreateDailyTrainingPlan(questions, now);
+    const second = await createNextDailyTrainingPlan(
+      questions,
+      first.questionIds,
+      new Date('2026-08-02T11:00:00.000Z'),
+    );
+
+    expect(second.questionIds).toHaveLength(20);
+    expect(
+      second.questionIds.filter((id) => first.questionIds.includes(id)),
+    ).toHaveLength(0);
   });
 });

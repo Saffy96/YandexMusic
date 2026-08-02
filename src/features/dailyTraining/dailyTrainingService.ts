@@ -54,6 +54,7 @@ export function selectDailyTrainingQuestions(
   topics: TopicStatistic[],
   now = new Date(),
   random: () => number = Math.random,
+  excludedQuestionIds: ReadonlySet<string> = new Set(),
 ): DailyTrainingItem[] {
   const progressById = new Map(progress.map((item) => [item.questionId, item]));
   const selected = new Map<string, DailyQuestionReason>();
@@ -61,10 +62,12 @@ export function selectDailyTrainingQuestions(
     candidates: Question[],
     reason: DailyQuestionReason,
     limit: number,
+    allowExcluded = false,
   ) => {
     for (const question of shuffle(candidates, random)) {
       if (selected.size >= TARGET_QUESTION_COUNT || limit <= 0) break;
       if (selected.has(question.id)) continue;
+      if (!allowExcluded && excludedQuestionIds.has(question.id)) continue;
       selected.set(question.id, reason);
       limit -= 1;
     }
@@ -119,7 +122,7 @@ export function selectDailyTrainingQuestions(
     );
   }
   if (selected.size < TARGET_QUESTION_COUNT) {
-    add(questions, 'due-review', TARGET_QUESTION_COUNT);
+    add(questions, 'due-review', TARGET_QUESTION_COUNT, true);
   }
   return shuffle(
     [...selected].map(([questionId, reason]) => ({ questionId, reason })),
@@ -142,12 +145,35 @@ export async function getOrCreateDailyTrainingPlan(
   ) {
     return parsed.data;
   }
+  return createAndSaveDailyTrainingPlan(questions, now);
+}
+
+export async function createNextDailyTrainingPlan(
+  questions: Question[],
+  previousQuestionIds: readonly string[],
+  now = new Date(),
+): Promise<DailyTrainingPlan> {
+  return createAndSaveDailyTrainingPlan(
+    questions,
+    now,
+    new Set(previousQuestionIds),
+  );
+}
+
+async function createAndSaveDailyTrainingPlan(
+  questions: Question[],
+  now: Date,
+  excludedQuestionIds: ReadonlySet<string> = new Set(),
+): Promise<DailyTrainingPlan> {
+  const date = localDateKey(now);
   const progress = await db.questionProgress.toArray();
   const items = selectDailyTrainingQuestions(
     questions,
     progress,
     calculateTopicStatistics(questions, progress, now),
     now,
+    Math.random,
+    excludedQuestionIds,
   );
   const plan: DailyTrainingPlan = {
     date,

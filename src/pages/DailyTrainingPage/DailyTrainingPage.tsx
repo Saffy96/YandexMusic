@@ -5,8 +5,10 @@ import { QuestionCard } from '../../components/QuestionCard/QuestionCard';
 import { QuestionNextButton } from '../../components/QuestionNextButton/QuestionNextButton';
 import {
   calculateDailyTrainingSummary,
+  createNextDailyTrainingPlan,
   getOrCreateDailyTrainingPlan,
 } from '../../features/dailyTraining/dailyTrainingService';
+import { clearActivePracticeSession } from '../../features/progress/progressService';
 import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import { usePracticeSession } from '../../features/training/usePracticeSession';
 import { useAutoAdvance } from '../../hooks/useAutoAdvance';
@@ -16,6 +18,7 @@ export function DailyTrainingPage() {
   const { questions } = useQuestionDatabase();
   const [plan, setPlan] = useState<DailyTrainingPlan>();
   const [error, setError] = useState<string>();
+  const [creatingNew, setCreatingNew] = useState(false);
   useEffect(() => {
     void getOrCreateDailyTrainingPlan(questions)
       .then(setPlan)
@@ -39,15 +42,47 @@ export function DailyTrainingPage() {
         Собираем тренировку на сегодня…
       </div>
     );
-  return <DailyTrainingContent plan={plan} questions={selectedQuestions} />;
+  const startNewTraining = async () => {
+    setCreatingNew(true);
+    setError(undefined);
+    try {
+      const nextPlan = await createNextDailyTrainingPlan(
+        questions,
+        plan.questionIds,
+      );
+      await clearActivePracticeSession();
+      setPlan(nextPlan);
+    } catch (cause: unknown) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Не удалось собрать новую тренировку',
+      );
+    } finally {
+      setCreatingNew(false);
+    }
+  };
+  return (
+    <DailyTrainingContent
+      key={`${plan.createdAt}:${plan.questionIds.join('|')}`}
+      plan={plan}
+      questions={selectedQuestions}
+      creatingNew={creatingNew}
+      onStartNew={() => void startNewTraining()}
+    />
+  );
 }
 
 function DailyTrainingContent({
   plan,
   questions,
+  creatingNew,
+  onStartNew,
 }: {
   plan: DailyTrainingPlan;
   questions: ReturnType<typeof useQuestionDatabase>['questions'];
+  creatingNew: boolean;
+  onStartNew: () => void;
 }) {
   const session = usePracticeSession(questions, 'daily');
   useAutoAdvance(
@@ -82,9 +117,22 @@ function DailyTrainingContent({
             <li>— улучшили тему «{summary.improvedTopic}».</li>
           )}
         </ul>
-        <Link to="/training" className="btn-primary mt-6">
-          К тренировкам
-        </Link>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={creatingNew}
+            onClick={onStartNew}
+            className="btn-primary disabled:opacity-60"
+          >
+            {creatingNew ? 'Собираем вопросы…' : 'Новая тренировка'}
+          </button>
+          <Link
+            to="/training"
+            className="tap-target grid place-items-center rounded-xl border border-slate-200 font-bold text-slate-600"
+          >
+            К тренировкам
+          </Link>
+        </div>
       </section>
     );
   }
