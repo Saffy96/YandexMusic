@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ProgressBar } from '../../components/ProgressBar/ProgressBar';
 import { QuestionCard } from '../../components/QuestionCard/QuestionCard';
-import { QuestionNextButton } from '../../components/QuestionNextButton/QuestionNextButton';
 import { useTicketSession } from '../../features/training/useTicketSession';
 import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import { useAutoAdvance } from '../../hooks/useAutoAdvance';
@@ -80,7 +79,7 @@ function TicketSession({
   if (!session.currentQuestion)
     return <ErrorCard message="В билете отсутствуют вопросы" />;
   return (
-    <section className={session.selectedAnswerId !== null ? 'pb-20' : ''}>
+    <section className="pb-24">
       <div className="mb-3 flex items-center justify-between">
         <Link
           to="/tickets"
@@ -107,18 +106,6 @@ function TicketSession({
           {session.error}
         </p>
       )}
-      <button
-        type="button"
-        onClick={() => setNavigationOpen(true)}
-        aria-expanded={navigationOpen}
-        className={`fixed right-4 z-20 rounded-full border border-blue-200 bg-white/95 px-4 py-3 text-sm font-black text-primary shadow-card backdrop-blur transition ${
-          session.selectedAnswerId !== null
-            ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))]'
-            : 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'
-        }`}
-      >
-        Вопросы · {session.answeredCount}/{questions.length} ↑
-      </button>
       {navigationOpen && (
         <QuestionNavigationSheet
           questions={questions}
@@ -132,19 +119,34 @@ function TicketSession({
           }}
         />
       )}
-      {session.selectedAnswerId !== null && (
-        <QuestionNextButton
-          disabled={session.saving}
-          onClick={() => void session.next()}
-          label={
-            session.saving
-              ? 'Сохраняем…'
-              : session.answeredCount === questions.length
-                ? 'Показать результат'
-                : 'Следующий вопрос'
-          }
-        />
-      )}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 px-4">
+        <div className="mx-auto flex max-w-[720px] gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-card backdrop-blur">
+          <button
+            type="button"
+            onClick={() => setNavigationOpen(true)}
+            aria-expanded={navigationOpen}
+            className={`tap-target pointer-events-auto rounded-xl border border-blue-200 px-4 text-sm font-black text-primary ${
+              session.selectedAnswerId === null ? 'w-full' : 'shrink-0'
+            }`}
+          >
+            Вопросы · {session.answeredCount}/{questions.length}
+          </button>
+          {session.selectedAnswerId !== null && (
+            <button
+              type="button"
+              disabled={session.saving}
+              onClick={() => void session.next()}
+              className="btn-primary pointer-events-auto min-w-0 flex-1 disabled:opacity-60"
+            >
+              {session.saving
+                ? 'Сохраняем…'
+                : session.answeredCount === questions.length
+                  ? 'Показать результат'
+                  : 'Следующий вопрос'}
+            </button>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
