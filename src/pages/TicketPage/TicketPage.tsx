@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ProgressBar } from '../../components/ProgressBar/ProgressBar';
 import { QuestionCard } from '../../components/QuestionCard/QuestionCard';
@@ -36,6 +36,7 @@ function TicketSession({
   ticketNumber: number;
 }) {
   const session = useTicketSession(questions, ticketNumber);
+  const [navigationOpen, setNavigationOpen] = useState(false);
   useAutoAdvance(
     session.shouldAutoAdvance,
     session.saving,
@@ -94,16 +95,107 @@ function TicketSession({
         total={questions.length}
         completed={session.answeredCount}
       />
-      <div className="card my-3 p-3">
-        <p className="mb-2 text-sm font-bold text-slate-600">
-          Перейти к вопросу
+      <QuestionCard
+        question={session.currentQuestion}
+        selectedAnswerId={session.selectedAnswerId}
+        onAnswer={(answerId) => void session.answer(answerId)}
+        isFavorite={session.isFavorite}
+        onToggleFavorite={() => void session.toggleFavorite()}
+      />
+      {session.error && (
+        <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">
+          {session.error}
         </p>
+      )}
+      <button
+        type="button"
+        onClick={() => setNavigationOpen(true)}
+        aria-expanded={navigationOpen}
+        className={`fixed right-4 z-20 rounded-full border border-blue-200 bg-white/95 px-4 py-3 text-sm font-black text-primary shadow-card backdrop-blur transition ${
+          session.selectedAnswerId !== null
+            ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'
+        }`}
+      >
+        Вопросы · {session.answeredCount}/{questions.length} ↑
+      </button>
+      {navigationOpen && (
+        <QuestionNavigationSheet
+          questions={questions}
+          answers={session.answers}
+          position={session.position}
+          saving={session.saving}
+          onClose={() => setNavigationOpen(false)}
+          onSelect={(index) => {
+            setNavigationOpen(false);
+            void session.goTo(index);
+          }}
+        />
+      )}
+      {session.selectedAnswerId !== null && (
+        <QuestionNextButton
+          disabled={session.saving}
+          onClick={() => void session.next()}
+          label={
+            session.saving
+              ? 'Сохраняем…'
+              : session.answeredCount === questions.length
+                ? 'Показать результат'
+                : 'Следующий вопрос'
+          }
+        />
+      )}
+    </section>
+  );
+}
+
+function QuestionNavigationSheet({
+  questions,
+  answers,
+  position,
+  saving,
+  onClose,
+  onSelect,
+}: {
+  questions: Question[];
+  answers: Record<string, number>;
+  position: number;
+  saving: boolean;
+  onClose: () => void;
+  onSelect: (position: number) => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-40" role="dialog" aria-modal="true">
+      <button
+        type="button"
+        className="absolute inset-0 bg-slate-950/50"
+        onClick={onClose}
+        aria-label="Закрыть список вопросов"
+      />
+      <div className="absolute inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-h-[75vh] overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-4 pb-5 shadow-2xl sm:left-1/2 sm:max-w-[720px] sm:-translate-x-1/2">
+        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-200" />
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-black">Вопросы билета</h2>
+            <p className="text-sm text-slate-500">
+              Выберите вопрос для перехода
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="tap-target rounded-full bg-slate-100 text-xl font-bold"
+            aria-label="Закрыть"
+          >
+            ×
+          </button>
+        </div>
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
           {questions.map((question, index) => {
-            const answerId = session.answers[question.id];
+            const answerId = answers[question.id];
             const answered = answerId !== undefined;
             const correct = answerId === question.correctAnswerId;
-            const current = index === session.position;
+            const current = index === position;
             const answerState = correct
               ? ', отвечено верно'
               : ', допущена ошибка';
@@ -111,8 +203,8 @@ function TicketSession({
               <button
                 key={question.id}
                 type="button"
-                disabled={session.saving}
-                onClick={() => void session.goTo(index)}
+                disabled={saving}
+                onClick={() => onSelect(index)}
                 aria-label={`Перейти к вопросу ${index + 1}${
                   answered ? answerState : ''
                 }`}
@@ -130,38 +222,13 @@ function TicketSession({
             );
           })}
         </div>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
           <span>Зелёный — верно</span>
           <span>Красный — ошибка</span>
           <span>Синий контур — текущий</span>
         </div>
       </div>
-      <QuestionCard
-        question={session.currentQuestion}
-        selectedAnswerId={session.selectedAnswerId}
-        onAnswer={(answerId) => void session.answer(answerId)}
-        isFavorite={session.isFavorite}
-        onToggleFavorite={() => void session.toggleFavorite()}
-      />
-      {session.error && (
-        <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">
-          {session.error}
-        </p>
-      )}
-      {session.selectedAnswerId !== null && (
-        <QuestionNextButton
-          disabled={session.saving}
-          onClick={() => void session.next()}
-          label={
-            session.saving
-              ? 'Сохраняем…'
-              : session.answeredCount === questions.length
-                ? 'Показать результат'
-                : 'Следующий вопрос'
-          }
-        />
-      )}
-    </section>
+    </div>
   );
 }
 
