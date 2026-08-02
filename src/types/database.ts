@@ -89,7 +89,10 @@ export type ActiveExamSession = {
   updatedAt: string;
 };
 
-export type PracticeSource = 'mistakes' | 'favorites';
+export type PracticeSource = 'mistakes' | 'favorites' | 'daily' | 'topic';
+
+export type DailyQuestionReason =
+  'mistake' | 'due-review' | 'weak-topic' | 'new-question';
 
 export type ActivePracticeSession = {
   mode: 'practice';
@@ -97,6 +100,22 @@ export type ActivePracticeSession = {
   questionIds: string[];
   answers: Record<string, number>;
   currentPosition: number;
+  updatedAt: string;
+};
+
+export type DailyTrainingPlan = {
+  date: string;
+  questionIds: string[];
+  reasons: Record<string, DailyQuestionReason>;
+  createdAt: string;
+};
+
+export type ActiveMarathonSession = {
+  mode: 'marathon';
+  questionIds: string[];
+  currentPosition: number;
+  answers: Record<string, number>;
+  startedAt: string;
   updatedAt: string;
 };
 

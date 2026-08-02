@@ -2,8 +2,27 @@ import { Link } from 'react-router-dom';
 import { useStatistics } from '../../hooks/useStatistics';
 import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import type { Question } from '../../types/question';
+import { useReadiness } from '../../features/readiness/useReadiness';
 
 const modes = [
+  {
+    to: '/training/today',
+    title: 'Тренировка на сегодня',
+    text: 'Около 20 вопросов по вашему текущему прогрессу',
+    color: 'bg-violet-600',
+  },
+  {
+    to: '/topics',
+    title: 'Слабые темы',
+    text: 'Точность и вопросы к повторению по темам',
+    color: 'bg-cyan-600',
+  },
+  {
+    to: '/marathon',
+    title: 'Марафон 800',
+    text: 'Пройдите всю базу с сохранением позиции',
+    color: 'bg-emerald-600',
+  },
   {
     to: '/tickets',
     title: 'Билеты',
@@ -49,6 +68,7 @@ export function HomePage() {
 
 function HomeContent({ questions }: { questions: Question[] }) {
   const { statistics } = useStatistics(questions);
+  const { readiness, error: readinessError } = useReadiness(questions);
   const learnedPercent = statistics
     ? Math.round((statistics.learnedQuestions / 800) * 100)
     : 0;
@@ -101,6 +121,52 @@ function HomeContent({ questions }: { questions: Question[] }) {
             <span className="text-xs text-slate-500">Экзаменов</span>
           </div>
         </div>
+      </div>
+      <div className="card mt-5">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-slate-500">
+              Готовность к экзамену
+            </p>
+            <strong className="text-3xl">{readiness?.score ?? 0}%</strong>
+          </div>
+          <Link to="/topics" className="font-bold text-primary">
+            Подробнее
+          </Link>
+        </div>
+        <div className="mt-4 h-3 rounded-full bg-slate-100">
+          <div
+            className="h-full rounded-full bg-violet-600"
+            style={{ width: `${readiness?.score ?? 0}%` }}
+          />
+        </div>
+        {readiness && (
+          <div className="mt-4 space-y-2 text-sm text-slate-600">
+            {readiness.strongestTopic && (
+              <p>
+                Сильная сторона: {readiness.strongestTopic.topic} —{' '}
+                {readiness.strongestTopic.accuracy}%
+              </p>
+            )}
+            {readiness.weakestTopic && (
+              <p>
+                Повторить: {readiness.weakestTopic.topic} —{' '}
+                {readiness.weakestTopic.accuracy}%
+              </p>
+            )}
+            <p>
+              До уверенной готовности осталось исправить{' '}
+              {readiness.mistakesToFix} вопросов.
+            </p>
+          </div>
+        )}
+        {readinessError && (
+          <p className="mt-3 text-sm text-red-700">{readinessError}</p>
+        )}
+        <p className="mt-4 text-xs text-slate-500">
+          Индекс является ориентировочной оценкой подготовки и не гарантирует
+          сдачу экзамена.
+        </p>
       </div>
       <div className="mt-7 grid gap-4 sm:grid-cols-3">
         {modes.map((mode) => (

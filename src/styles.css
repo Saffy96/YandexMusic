@@ -40,6 +40,9 @@
   .dark .bg-white {
     background-color: #1e293b;
   }
+  .dark .bg-white\/95 {
+    background-color: rgb(30 41 59 / 95%);
+  }
   .dark .border-slate-200 {
     border-color: #475569;
   }
@@ -57,6 +60,42 @@
   }
   .dark .bg-slate-200 {
     background-color: #475569;
+  }
+  .dark .bg-blue-50,
+  .dark .bg-blue-100 {
+    background-color: #172554;
+  }
+  .dark .bg-red-50,
+  .dark .bg-red-100 {
+    background-color: #450a0a;
+  }
+  .dark .bg-emerald-50,
+  .dark .bg-emerald-100 {
+    background-color: #022c22;
+  }
+  .dark .bg-orange-50 {
+    background-color: #431407;
+  }
+  .dark .text-primary,
+  .dark .text-blue-900 {
+    color: #93c5fd;
+  }
+  .dark .text-red-700,
+  .dark .text-red-800,
+  .dark .text-red-900 {
+    color: #fca5a5;
+  }
+  .dark .text-emerald-700,
+  .dark .text-emerald-800,
+  .dark .text-emerald-900 {
+    color: #6ee7b7;
+  }
+  .dark .text-orange-900 {
+    color: #fdba74;
+  }
+  .dark select {
+    color: #f8fafc;
+    color-scheme: dark;
   }
   .dark .card {
     border-color: #475569;

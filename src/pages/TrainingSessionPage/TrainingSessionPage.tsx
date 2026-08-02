@@ -15,12 +15,24 @@ import type { Question } from '../../types/question';
 
 export function TrainingSessionPage() {
   const [params] = useSearchParams();
-  const source: PracticeSource =
-    params.get('source') === 'favorites' ? 'favorites' : 'mistakes';
+  const topic = params.get('topic');
+  const source: PracticeSource = topic
+    ? 'topic'
+    : params.get('source') === 'favorites'
+      ? 'favorites'
+      : 'mistakes';
   const questionId = params.get('questionId');
   const database = useQuestionDatabase();
   const [ids, setIds] = useState<string[] | undefined>();
   useEffect(() => {
+    if (source === 'topic' && topic) {
+      setIds(
+        database.questions
+          .filter((question) => question.topics.includes(topic))
+          .map((question) => question.id),
+      );
+      return;
+    }
     const load =
       source === 'favorites'
         ? getFavoriteProgress()
@@ -29,7 +41,7 @@ export function TrainingSessionPage() {
       const allIds = progress.map((item) => item.questionId);
       setIds(questionId && allIds.includes(questionId) ? [questionId] : allIds);
     });
-  }, [questionId, source]);
+  }, [database.questions, questionId, source, topic]);
   const questions = useMemo(() => {
     if (!ids) return [];
     const wanted = new Set(ids);
@@ -45,7 +57,13 @@ export function TrainingSessionPage() {
       <div className="card text-center">
         <h1 className="text-2xl font-black">Нет вопросов для тренировки</h1>
         <Link
-          to={source === 'favorites' ? '/favorites' : '/mistakes'}
+          to={
+            source === 'favorites'
+              ? '/favorites'
+              : source === 'topic'
+                ? '/topics'
+                : '/mistakes'
+          }
           className="btn-primary mt-5"
         >
           Вернуться к списку
@@ -89,7 +107,13 @@ function PracticeContent({
           Правильно: {session.correctCount} из {questions.length}
         </p>
         <Link
-          to={source === 'favorites' ? '/favorites' : '/mistakes'}
+          to={
+            source === 'favorites'
+              ? '/favorites'
+              : source === 'topic'
+                ? '/topics'
+                : '/mistakes'
+          }
           className="btn-primary mt-5"
         >
           К списку

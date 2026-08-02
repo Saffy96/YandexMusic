@@ -7,6 +7,7 @@ import {
   calculateAdditionalResult,
   selectAdditionalQuestions,
   selectExamQuestions,
+  shouldFinishExamImmediately,
 } from './exam';
 import { loadTestQuestionDatabase } from '../test/loadQuestionDatabase';
 
@@ -102,6 +103,11 @@ describe('действующие правила экзамена', () => {
       status: 'failed',
       reason: 'three-or-more-errors',
     });
+  });
+
+  it('не завершает основную часть сразу после третьей ошибки', () => {
+    expect(shouldFinishExamImmediately('main', false)).toBe(false);
+    expect(shouldFinishExamImmediately('additional', false)).toBe(true);
   });
 
   it('тайм-аут с одним пропущенным вопросом назначает допблок', () => {

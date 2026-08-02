@@ -1,3 +1,4 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout/AppLayout';
 import { ExamPage } from '../pages/ExamPage/ExamPage';
@@ -13,6 +14,22 @@ import { TicketsPage } from '../pages/TicketsPage/TicketsPage';
 import { TrainingPage } from '../pages/TrainingPage/TrainingPage';
 import { TrainingSessionPage } from '../pages/TrainingSessionPage/TrainingSessionPage';
 
+const DailyTrainingPage = lazy(() =>
+  import('../pages/DailyTrainingPage/DailyTrainingPage').then((module) => ({
+    default: module.DailyTrainingPage,
+  })),
+);
+const MarathonPage = lazy(() =>
+  import('../pages/MarathonPage/MarathonPage').then((module) => ({
+    default: module.MarathonPage,
+  })),
+);
+const TopicsPage = lazy(() =>
+  import('../pages/TopicsPage/TopicsPage').then((module) => ({
+    default: module.TopicsPage,
+  })),
+);
+
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
@@ -21,6 +38,7 @@ const router = createBrowserRouter([
       { path: '/tickets', element: <TicketsPage /> },
       { path: '/tickets/:ticketId', element: <TicketPage /> },
       { path: '/training', element: <TrainingPage /> },
+      { path: '/training/today', element: lazyPage(<DailyTrainingPage />) },
       {
         path: '/training/session',
         element: <TrainingSessionPage />,
@@ -36,6 +54,8 @@ const router = createBrowserRouter([
       },
       { path: '/favorites', element: <FavoritesPage /> },
       { path: '/statistics', element: <StatisticsPage /> },
+      { path: '/topics', element: lazyPage(<TopicsPage />) },
+      { path: '/marathon', element: lazyPage(<MarathonPage />) },
       { path: '/settings', element: <SettingsPage /> },
       { path: '*', element: <PlaceholderPage title="Страница не найдена" /> },
     ],
@@ -44,4 +64,16 @@ const router = createBrowserRouter([
 
 export function AppRouter() {
   return <RouterProvider router={router} />;
+}
+
+function lazyPage(page: ReactNode) {
+  return (
+    <Suspense
+      fallback={
+        <div className="card animate-pulse text-center">Загружаем режим…</div>
+      }
+    >
+      {page}
+    </Suspense>
+  );
 }

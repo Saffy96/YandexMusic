@@ -198,5 +198,10 @@ function isActivePracticeSession(
 }
 
 function isPracticeSource(value: unknown): value is PracticeSource {
-  return value === 'mistakes' || value === 'favorites';
+  return (
+    value === 'mistakes' ||
+    value === 'favorites' ||
+    value === 'daily' ||
+    value === 'topic'
+  );
 }

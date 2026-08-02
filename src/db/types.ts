@@ -1,9 +1,12 @@
 export type {
   ActiveExamSession,
+  ActiveMarathonSession,
   ActivePracticeSession,
   ActiveTicketSession,
   AppState,
   DailyActivity,
+  DailyQuestionReason,
+  DailyTrainingPlan,
   ExamAnswer,
   ExamAttempt,
   ExamFailureReason,

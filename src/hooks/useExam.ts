@@ -20,6 +20,7 @@ import {
   EXAM_DURATION_SECONDS,
   selectAdditionalQuestions,
   selectExamQuestions,
+  shouldFinishExamImmediately,
 } from '../utils/exam';
 
 export function useExam(allQuestions: Question[]) {
@@ -274,37 +275,11 @@ export function useExam(allQuestions: Question[]) {
     latestSessionRef.current = updated;
     setSession(updated);
     await saveExamSession(updated);
-    if (session.stage === 'main') {
-      const answeredQuestions = mainQuestions.filter(
-        (item) => stageAnswers[item.id] !== undefined,
-      );
-      const partialResult = analyzeMainExamResult(
-        buildExamAnswers(answeredQuestions, stageAnswers),
-      );
-      if (partialResult.status === 'failed') {
-        processingRef.current = true;
-        try {
-          await complete(
-            updated,
-            false,
-            'automatic-failure',
-            partialResult.reason,
-            false,
-          );
-        } catch (cause: unknown) {
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Не удалось завершить экзамен',
-          );
-          processingRef.current = false;
-        }
-        return;
-      }
-    }
     if (
-      session.stage === 'additional' &&
-      answerId !== question.correctAnswerId
+      shouldFinishExamImmediately(
+        session.stage,
+        answerId === question.correctAnswerId,
+      )
     ) {
       processingRef.current = true;
       try {

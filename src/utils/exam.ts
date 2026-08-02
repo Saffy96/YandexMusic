@@ -164,6 +164,13 @@ export function calculateAdditionalResult(
       };
 }
 
+export function shouldFinishExamImmediately(
+  stage: 'main' | 'additional',
+  isCorrect: boolean,
+): boolean {
+  return stage === 'additional' && !isCorrect;
+}
+
 export function formatExamDuration(seconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(safeSeconds / 60)).padStart(2, '0')}:${String(safeSeconds % 60).padStart(2, '0')}`;

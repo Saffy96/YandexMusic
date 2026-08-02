@@ -88,7 +88,7 @@ export function usePracticeSession(
   const next = async () => {
     const nextPosition = Math.min(position + 1, questions.length);
     setPosition(nextPosition);
-    if (nextPosition >= questions.length) {
+    if (nextPosition >= questions.length && source !== 'daily') {
       await clearActivePracticeSession();
     } else {
       await saveActivePracticeSession({
@@ -122,6 +122,7 @@ export function usePracticeSession(
     isFavorite: currentQuestion ? favoriteIds.has(currentQuestion.id) : false,
     finished,
     correctCount,
+    answers,
     loading,
     saving,
     answer,
