@@ -4,6 +4,10 @@ export type QuestionProgress = {
   wrongAnswers: number;
   correctStreak: number;
   totalAnswers: number;
+  trainingCorrectAnswers: number;
+  trainingWrongAnswers: number;
+  examCorrectAnswers: number;
+  examWrongAnswers: number;
   isFavorite: boolean;
   isLearned: boolean;
   lastAnswerCorrect?: boolean;
@@ -17,6 +21,15 @@ export type ExamStage = 'main' | 'additional' | 'completed';
 export type ExamStatus =
   'in-progress' | 'additional-required' | 'passed' | 'failed';
 
+export type ExamFailureReason =
+  'three-or-more-errors' | 'two-errors-in-one-block' | 'additional-error';
+
+export type ExamFinishReason =
+  'all-answered' | 'user-finished' | 'timer-expired' | 'automatic-failure';
+
+export type AnswerSource =
+  'ticket' | 'training' | 'exam-main' | 'exam-additional';
+
 export type ExamAnswer = {
   questionId: string;
   selectedAnswerId: number | null;
@@ -27,15 +40,19 @@ export type ExamAnswer = {
 
 export type ExamAttempt = {
   id?: number;
+  sessionId: string;
   startedAt: string;
   finishedAt: string;
-  durationSeconds: number;
+  mainDurationSeconds: number;
+  additionalDurationSeconds: number;
+  totalDurationSeconds: number;
   mainAnswers: ExamAnswer[];
   additionalAnswers: ExamAnswer[];
   mainWrongAnswers: number;
   additionalWrongAnswers: number;
   passed: boolean;
-  failureReason?: string;
+  failureReason?: ExamFailureReason;
+  finishReason: ExamFinishReason;
 };
 
 export type AppState = {
@@ -53,11 +70,13 @@ export type ActiveTicketSession = {
 };
 
 export type ActiveExamSession = {
+  sessionId: string;
   mode: 'exam';
   stage: Exclude<ExamStage, 'completed'>;
   status: Extract<ExamStatus, 'in-progress' | 'additional-required'>;
   startedAt: string;
   stageStartedAt: string;
+  mainFinishedAt?: string;
   expiresAt: string;
   mainQuestionIds: string[];
   additionalQuestionIds: string[];
@@ -65,6 +84,8 @@ export type ActiveExamSession = {
   additionalAnswers: Record<string, number>;
   currentPosition: number;
   remainingSeconds: number;
+  additionalSelectionMode?: 'topic' | 'block-fallback';
+  requestedTopics?: string[];
   updatedAt: string;
 };
 

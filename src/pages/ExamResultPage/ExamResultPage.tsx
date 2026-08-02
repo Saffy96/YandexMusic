@@ -3,24 +3,21 @@ import { Link, useParams } from 'react-router-dom';
 import { QuestionImage } from '../../components/QuestionImage/QuestionImage';
 import { ResultCard } from '../../components/ResultCard/ResultCard';
 import { getExamAttempt } from '../../features/exam/examService';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import type { ExamAnswer, ExamAttempt } from '../../types/database';
 import type { Question } from '../../types/question';
-import { loadQuestionDatabase } from '../../utils/questions';
 
 const failureLabels: Record<string, string> = {
-  'three-errors': 'Три и более ошибок в основной части',
+  'three-or-more-errors': 'Три и более ошибок в основной части',
   'two-errors-in-one-block': 'Две ошибки в одном тематическом блоке',
-  'time-expired': 'Истекло отведённое время',
   'additional-error': 'Ошибка в дополнительной части',
-  'legacy-incomplete':
-    'Попытка была завершена до введения обязательных дополнительных вопросов',
 };
 
 export function ExamResultPage() {
   const { id } = useParams();
   const attemptId = Number(id);
   const [attempt, setAttempt] = useState<ExamAttempt | null>();
-  const database = loadQuestionDatabase();
+  const database = useQuestionDatabase();
   useEffect(() => {
     if (!Number.isInteger(attemptId)) {
       setAttempt(null);
@@ -30,18 +27,14 @@ export function ExamResultPage() {
   }, [attemptId]);
   const questionsById = useMemo(
     () =>
-      new Map(
-        database.success
-          ? database.questions.map((question) => [question.id, question])
-          : [],
-      ),
+      new Map(database.questions.map((question) => [question.id, question])),
     [database],
   );
   if (attempt === undefined)
     return (
       <div className="card animate-pulse text-center">Загружаем результат…</div>
     );
-  if (!attempt || !database.success) {
+  if (!attempt) {
     return (
       <div className="card">
         <h1 className="text-2xl font-black">Результат не найден</h1>
@@ -70,7 +63,7 @@ export function ExamResultPage() {
       <ResultCard
         correct={correct}
         wrong={wrong}
-        durationSeconds={attempt.durationSeconds}
+        durationSeconds={attempt.totalDurationSeconds}
         passed={attempt.passed}
       />
       {!attempt.passed && attempt.failureReason && (

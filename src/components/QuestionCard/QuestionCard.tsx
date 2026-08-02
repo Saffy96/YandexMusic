@@ -34,6 +34,9 @@ export function QuestionCard({
         : question.answers,
     [question.answers, question.id, shuffleAnswers],
   );
+  const selectedAnswer = question.answers.find(
+    (answer) => answer.id === selectedAnswerId,
+  );
   return (
     <article className="card mt-5">
       <QuestionImage
@@ -89,14 +92,27 @@ export function QuestionCard({
           );
         })}
       </div>
-      {revealResult && answered && (
+      {revealResult && answered && selectedAnswer?.isCorrect && (
         <div className="mt-5 rounded-2xl bg-blue-50 p-4">
           <p className="font-extrabold">Пояснение</p>
           <p className="mt-1 leading-relaxed text-slate-700">
-            {question.explanation}
+            {selectedAnswer.explanation ?? question.explanation}
           </p>
         </div>
       )}
+      {revealResult &&
+        answered &&
+        selectedAnswer &&
+        !selectedAnswer.isCorrect && (
+          <details className="mt-5 rounded-2xl bg-blue-50 p-4">
+            <summary className="cursor-pointer font-extrabold">
+              Почему мой ответ неверный?
+            </summary>
+            <p className="mt-2 leading-relaxed text-slate-700">
+              {selectedAnswer.explanation ?? question.explanation}
+            </p>
+          </details>
+        )}
     </article>
   );
 }

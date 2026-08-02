@@ -1,4 +1,4 @@
-import type { ExamAnswer } from '../types/database';
+import type { ExamAnswer, ExamFailureReason } from '../types/database';
 import type { Question } from '../types/question';
 
 export const EXAM_QUESTION_COUNT = 20;
@@ -17,7 +17,10 @@ export type MainExamResult =
     }
   | {
       status: 'failed';
-      reason: 'three-errors' | 'two-errors-in-one-block' | 'time-expired';
+      reason: Extract<
+        ExamFailureReason,
+        'three-or-more-errors' | 'two-errors-in-one-block'
+      >;
       wrongAnswers: ExamAnswer[];
     };
 
@@ -25,7 +28,7 @@ export type AdditionalExamResult =
   | { status: 'passed'; wrongAnswers: [] }
   | {
       status: 'failed';
-      reason: 'additional-error' | 'time-expired';
+      reason: 'additional-error';
       wrongAnswers: ExamAnswer[];
     };
 
@@ -64,10 +67,7 @@ export function buildExamAnswers(
   });
 }
 
-export function analyzeMainExamResult(
-  answers: ExamAnswer[],
-  timeExpired = false,
-): MainExamResult {
+export function analyzeMainExamResult(answers: ExamAnswer[]): MainExamResult {
   const wrongAnswers = answers.filter((answer) => !answer.isCorrect);
   if (wrongAnswers.length === 0) {
     return { status: 'passed', wrongAnswers: [] };
@@ -75,7 +75,7 @@ export function analyzeMainExamResult(
   if (wrongAnswers.length >= 3) {
     return {
       status: 'failed',
-      reason: timeExpired ? 'time-expired' : 'three-errors',
+      reason: 'three-or-more-errors',
       wrongAnswers,
     };
   }
@@ -99,22 +99,42 @@ export function analyzeMainExamResult(
   };
 }
 
+export type AdditionalQuestionSelection = {
+  questions: Question[];
+  selectionMode: 'topic' | 'block-fallback';
+  requestedTopics: string[];
+};
+
 export function selectAdditionalQuestions(
   questions: Question[],
   mainQuestionIds: readonly string[],
-  requiredBlocks: readonly number[],
+  wrongQuestions: readonly Question[],
   random: () => number = Math.random,
-): Question[] {
+): AdditionalQuestionSelection {
   const excluded = new Set(mainQuestionIds);
   const selected: Question[] = [];
-  for (const blockNumber of [...new Set(requiredBlocks)]) {
-    const candidates = questions.filter(
+  const requestedTopics = new Set<string>();
+  let selectionMode: 'topic' | 'block-fallback' = 'topic';
+  for (const wrongQuestion of wrongQuestions) {
+    const topicIds = wrongQuestion.topicIds ?? [];
+    for (const topicId of topicIds) requestedTopics.add(topicId);
+    let candidates = questions.filter(
       (question) =>
-        question.blockNumber === blockNumber && !excluded.has(question.id),
+        !excluded.has(question.id) &&
+        topicIds.length > 0 &&
+        question.topicIds?.some((topicId) => topicIds.includes(topicId)),
     );
     if (candidates.length < ADDITIONAL_QUESTIONS_PER_BLOCK) {
+      selectionMode = 'block-fallback';
+      candidates = questions.filter(
+        (question) =>
+          question.blockNumber === wrongQuestion.blockNumber &&
+          !excluded.has(question.id),
+      );
+    }
+    if (candidates.length < ADDITIONAL_QUESTIONS_PER_BLOCK) {
       throw new Error(
-        `Недостаточно дополнительных вопросов для тематического блока ${blockNumber}: требуется 5, доступно ${candidates.length}`,
+        `Недостаточно дополнительных вопросов для тематического блока ${wrongQuestion.blockNumber}: требуется 5, доступно ${candidates.length}`,
       );
     }
     const blockQuestions = shuffle(candidates, random).slice(
@@ -124,19 +144,22 @@ export function selectAdditionalQuestions(
     for (const question of blockQuestions) excluded.add(question.id);
     selected.push(...blockQuestions);
   }
-  return shuffle(selected, random);
+  return {
+    questions: shuffle(selected, random),
+    selectionMode,
+    requestedTopics: [...requestedTopics],
+  };
 }
 
 export function calculateAdditionalResult(
   answers: ExamAnswer[],
-  timeExpired = false,
 ): AdditionalExamResult {
   const wrongAnswers = answers.filter((answer) => !answer.isCorrect);
   return wrongAnswers.length === 0
     ? { status: 'passed', wrongAnswers: [] }
     : {
         status: 'failed',
-        reason: timeExpired ? 'time-expired' : 'additional-error',
+        reason: 'additional-error',
         wrongAnswers,
       };
 }

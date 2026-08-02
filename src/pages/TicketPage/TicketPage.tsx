@@ -4,20 +4,15 @@ import { ProgressBar } from '../../components/ProgressBar/ProgressBar';
 import { QuestionCard } from '../../components/QuestionCard/QuestionCard';
 import { QuestionNextButton } from '../../components/QuestionNextButton/QuestionNextButton';
 import { useTicketSession } from '../../features/training/useTicketSession';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import { useAutoAdvance } from '../../hooks/useAutoAdvance';
 import type { Question } from '../../types/question';
-import {
-  getTicketQuestions,
-  loadQuestionDatabase,
-} from '../../utils/questions';
+import { getTicketQuestions } from '../../utils/questions';
 
 export function TicketPage() {
   const { ticketId } = useParams();
-  const database = loadQuestionDatabase();
+  const database = useQuestionDatabase();
   const ticketNumber = Number(ticketId);
-  if (!database.success) {
-    return <ErrorCard message={database.message} />;
-  }
   if (
     !Number.isInteger(ticketNumber) ||
     ticketNumber < 1 ||

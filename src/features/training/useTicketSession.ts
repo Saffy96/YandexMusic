@@ -87,7 +87,7 @@ export function useTicketSession(questions: Question[], ticketNumber: number) {
     setSaving(true);
     setError(null);
     try {
-      await recordQuestionAnswer(currentQuestion, answerId);
+      await recordQuestionAnswer(currentQuestion, answerId, 'ticket');
       await saveActiveTicketSession({
         mode: 'ticket',
         ticketNumber,

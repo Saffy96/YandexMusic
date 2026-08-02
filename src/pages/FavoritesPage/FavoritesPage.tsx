@@ -4,11 +4,11 @@ import {
   getFavoriteProgress,
   toggleFavorite,
 } from '../../features/progress/progressService';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import type { QuestionProgress } from '../../types/database';
-import { loadQuestionDatabase } from '../../utils/questions';
 
 export function FavoritesPage() {
-  const database = loadQuestionDatabase();
+  const { questions } = useQuestionDatabase();
   const [progress, setProgress] = useState<QuestionProgress[]>([]);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
@@ -17,16 +17,9 @@ export function FavoritesPage() {
   }, []);
   useEffect(() => void load(), [load]);
   const questionsById = useMemo(
-    () =>
-      new Map(
-        database.success
-          ? database.questions.map((question) => [question.id, question])
-          : [],
-      ),
-    [database],
+    () => new Map(questions.map((question) => [question.id, question])),
+    [questions],
   );
-  if (!database.success)
-    return <div className="card text-red-700">{database.message}</div>;
   return (
     <section>
       <p className="text-sm font-bold uppercase tracking-widest text-amber-600">

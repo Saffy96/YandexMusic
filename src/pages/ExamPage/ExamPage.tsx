@@ -5,16 +5,14 @@ import { ExamTimer } from '../../components/ExamTimer/ExamTimer';
 import { ProgressBar } from '../../components/ProgressBar/ProgressBar';
 import { QuestionCard } from '../../components/QuestionCard/QuestionCard';
 import { getRecentExamAttempts } from '../../features/exam/examService';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import { useExam } from '../../hooks/useExam';
 import { useFavorite } from '../../hooks/useFavorite';
 import type { ExamAttempt } from '../../types/database';
 import type { Question } from '../../types/question';
-import { loadQuestionDatabase } from '../../utils/questions';
 
 export function ExamPage() {
-  const database = loadQuestionDatabase();
-  if (!database.success)
-    return <div className="card text-red-700">{database.message}</div>;
+  const database = useQuestionDatabase();
   return <ExamContent questions={database.questions} />;
 }
 
@@ -38,7 +36,7 @@ function ExamContent({ questions }: { questions: Question[] }) {
       <section>
         <div className="card">
           <p className="text-sm font-bold uppercase tracking-widest text-orange-600">
-            Режим экзамена
+            Симуляция экзамена
           </p>
           <h1 className="mt-2 text-3xl font-black">20 вопросов · 20 минут</h1>
           <ul className="mt-5 space-y-3 text-slate-600">
@@ -91,7 +89,11 @@ function ExamContent({ questions }: { questions: Question[] }) {
                         : 'font-black text-red-600'
                     }
                   >
-                    {20 - attempt.mainWrongAnswers}/20
+                    {
+                      attempt.mainAnswers.filter((answer) => answer.isCorrect)
+                        .length
+                    }
+                    /{attempt.mainAnswers.length}
                   </span>
                 </Link>
               ))}
@@ -135,9 +137,11 @@ function ExamContent({ questions }: { questions: Question[] }) {
       </div>
       {additional && (
         <div className="mb-4 rounded-2xl border border-orange-200 bg-orange-50 p-4 font-bold text-orange-900">
-          {totalQuestions === 5
-            ? 'Допущена ошибка. Вам назначено 5 дополнительных вопросов'
-            : 'Вам назначено 10 дополнительных вопросов по двум темам'}
+          {exam.session.additionalSelectionMode === 'block-fallback'
+            ? `Назначено ${totalQuestions} дополнительных вопросов по тематическому блоку.`
+            : totalQuestions === 5
+              ? 'Допущена ошибка. Вам назначено 5 дополнительных вопросов'
+              : 'Вам назначено 10 дополнительных вопросов по двум темам'}
         </div>
       )}
       <ProgressBar current={answeredCount} total={totalQuestions} />

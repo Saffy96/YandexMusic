@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useStatistics } from '../../hooks/useStatistics';
-import { loadQuestionDatabase } from '../../utils/questions';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
+import type { Question } from '../../types/question';
 
 const modes = [
   {
@@ -42,20 +43,11 @@ const modes = [
 ];
 
 export function HomePage() {
-  const database = loadQuestionDatabase();
-  if (!database.success)
-    return <div className="card text-red-700">{database.message}</div>;
-  return <HomeContent questions={database.questions} />;
+  const { questions } = useQuestionDatabase();
+  return <HomeContent questions={questions} />;
 }
 
-function HomeContent({
-  questions,
-}: {
-  questions: Extract<
-    ReturnType<typeof loadQuestionDatabase>,
-    { success: true }
-  >['questions'];
-}) {
+function HomeContent({ questions }: { questions: Question[] }) {
   const { statistics } = useStatistics(questions);
   const learnedPercent = statistics
     ? Math.round((statistics.learnedQuestions / 800) * 100)

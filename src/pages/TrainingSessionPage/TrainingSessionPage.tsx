@@ -8,17 +8,17 @@ import {
   getMistakeProgress,
 } from '../../features/progress/progressService';
 import { usePracticeSession } from '../../features/training/usePracticeSession';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import { useAutoAdvance } from '../../hooks/useAutoAdvance';
 import type { PracticeSource } from '../../types/database';
 import type { Question } from '../../types/question';
-import { loadQuestionDatabase } from '../../utils/questions';
 
 export function TrainingSessionPage() {
   const [params] = useSearchParams();
   const source: PracticeSource =
     params.get('source') === 'favorites' ? 'favorites' : 'mistakes';
   const questionId = params.get('questionId');
-  const database = loadQuestionDatabase();
+  const database = useQuestionDatabase();
   const [ids, setIds] = useState<string[] | undefined>();
   useEffect(() => {
     const load =
@@ -31,13 +31,11 @@ export function TrainingSessionPage() {
     });
   }, [questionId, source]);
   const questions = useMemo(() => {
-    if (!database.success || !ids) return [];
+    if (!ids) return [];
     const wanted = new Set(ids);
     return database.questions.filter((question) => wanted.has(question.id));
   }, [database, ids]);
 
-  if (!database.success)
-    return <div className="card text-red-700">{database.message}</div>;
   if (!ids)
     return (
       <div className="card animate-pulse text-center">Готовим тренировку…</div>

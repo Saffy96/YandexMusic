@@ -7,6 +7,7 @@ import {
   resetAllProgress,
 } from '../../features/settings/progressTransfer';
 import { useSettingsStore } from '../../store/settingsStore';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import type { ThemePreference } from '../../types/settings';
 
 const themes: Array<{ value: ThemePreference; label: string }> = [
@@ -16,6 +17,7 @@ const themes: Array<{ value: ThemePreference; label: string }> = [
 ];
 
 export function SettingsPage() {
+  const { meta } = useQuestionDatabase();
   const settings = useSettingsStore((state) => state.settings);
   const update = useSettingsStore((state) => state.update);
   const hydrate = useSettingsStore((state) => state.hydrate);
@@ -138,6 +140,10 @@ export function SettingsPage() {
 
       <div className="card">
         <h2 className="text-xl font-black">Данные</h2>
+        <p className="mt-2 text-sm font-semibold text-slate-500">
+          База вопросов: {meta.version}
+          {meta.checkedAt ? ` · проверена ${meta.checkedAt}` : ''}
+        </p>
         <p className="mt-2 text-slate-600">
           Экспорт включает прогресс, экзамены, избранное и незавершённые сессии.
         </p>

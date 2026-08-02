@@ -1,22 +1,14 @@
 import { useStatistics } from '../../hooks/useStatistics';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
+import type { Question } from '../../types/question';
 import { formatExamDuration } from '../../utils/exam';
-import { loadQuestionDatabase } from '../../utils/questions';
 
 export function StatisticsPage() {
-  const database = loadQuestionDatabase();
-  if (!database.success)
-    return <div className="card text-red-700">{database.message}</div>;
-  return <StatisticsContent questions={database.questions} />;
+  const { questions } = useQuestionDatabase();
+  return <StatisticsContent questions={questions} />;
 }
 
-function StatisticsContent({
-  questions,
-}: {
-  questions: Extract<
-    ReturnType<typeof loadQuestionDatabase>,
-    { success: true }
-  >['questions'];
-}) {
+function StatisticsContent({ questions }: { questions: Question[] }) {
   const { statistics, error } = useStatistics(questions);
   if (error) return <div className="card text-red-700">{error}</div>;
   if (!statistics)

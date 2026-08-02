@@ -1,20 +1,35 @@
 import { z } from 'zod';
 import { db } from '../../db/database';
+import type { ExamFailureReason } from '../../types/database';
 import { SETTINGS_KEY } from './settingsService';
 
-const questionProgressSchema = z.object({
-  questionId: z.string().min(1),
-  correctAnswers: z.number().int().nonnegative(),
-  wrongAnswers: z.number().int().nonnegative(),
-  correctStreak: z.number().int().nonnegative(),
-  totalAnswers: z.number().int().nonnegative(),
-  isFavorite: z.boolean(),
-  isLearned: z.boolean(),
-  lastAnswerCorrect: z.boolean().optional(),
-  lastAnsweredAt: z.string().optional(),
-  nextReviewAt: z.string().optional(),
-  lastWrongAt: z.string().optional(),
-});
+const questionProgressSchema = z
+  .object({
+    questionId: z.string().min(1),
+    correctAnswers: z.number().int().nonnegative(),
+    wrongAnswers: z.number().int().nonnegative(),
+    correctStreak: z.number().int().nonnegative(),
+    totalAnswers: z.number().int().nonnegative(),
+    trainingCorrectAnswers: z.number().int().nonnegative().optional(),
+    trainingWrongAnswers: z.number().int().nonnegative().optional(),
+    examCorrectAnswers: z.number().int().nonnegative().optional(),
+    examWrongAnswers: z.number().int().nonnegative().optional(),
+    isFavorite: z.boolean(),
+    isLearned: z.boolean(),
+    lastAnswerCorrect: z.boolean().optional(),
+    lastAnsweredAt: z.string().optional(),
+    nextReviewAt: z.string().optional(),
+    lastWrongAt: z.string().optional(),
+  })
+  .transform((progress) => ({
+    ...progress,
+    trainingCorrectAnswers:
+      progress.trainingCorrectAnswers ?? progress.correctAnswers,
+    trainingWrongAnswers:
+      progress.trainingWrongAnswers ?? progress.wrongAnswers,
+    examCorrectAnswers: progress.examCorrectAnswers ?? 0,
+    examWrongAnswers: progress.examWrongAnswers ?? 0,
+  }));
 
 const examAnswerSchema = z.object({
   questionId: z.string(),
@@ -35,16 +50,64 @@ function legacyBlockNumber(questionId: string): number {
 
 const currentExamAttemptSchema = z.object({
   id: z.number().int().positive().optional(),
+  sessionId: z.string().min(1),
   startedAt: z.string(),
   finishedAt: z.string(),
-  durationSeconds: z.number().int().nonnegative(),
+  mainDurationSeconds: z.number().int().nonnegative(),
+  additionalDurationSeconds: z.number().int().nonnegative(),
+  totalDurationSeconds: z.number().int().nonnegative(),
   mainAnswers: z.array(examAnswerSchema),
   additionalAnswers: z.array(examAnswerSchema),
   mainWrongAnswers: z.number().int().nonnegative(),
   additionalWrongAnswers: z.number().int().nonnegative(),
   passed: z.boolean(),
-  failureReason: z.string().optional(),
+  failureReason: z
+    .enum([
+      'three-or-more-errors',
+      'two-errors-in-one-block',
+      'additional-error',
+    ])
+    .optional(),
+  finishReason: z.enum([
+    'all-answered',
+    'user-finished',
+    'timer-expired',
+    'automatic-failure',
+  ]),
 });
+
+const versionTwoExamAttemptSchema = z
+  .object({
+    id: z.number().int().positive().optional(),
+    startedAt: z.string(),
+    finishedAt: z.string(),
+    durationSeconds: z.number().int().nonnegative(),
+    mainAnswers: z.array(examAnswerSchema),
+    additionalAnswers: z.array(examAnswerSchema),
+    mainWrongAnswers: z.number().int().nonnegative(),
+    additionalWrongAnswers: z.number().int().nonnegative(),
+    passed: z.boolean(),
+    failureReason: z.string().optional(),
+  })
+  .transform((attempt) => ({
+    id: attempt.id,
+    sessionId: `import-v2-${attempt.id ?? `${attempt.startedAt}-${attempt.finishedAt}`}`,
+    startedAt: attempt.startedAt,
+    finishedAt: attempt.finishedAt,
+    mainDurationSeconds: attempt.durationSeconds,
+    additionalDurationSeconds: 0,
+    totalDurationSeconds: attempt.durationSeconds,
+    mainAnswers: attempt.mainAnswers,
+    additionalAnswers: attempt.additionalAnswers,
+    mainWrongAnswers: attempt.mainWrongAnswers,
+    additionalWrongAnswers: attempt.additionalWrongAnswers,
+    passed: attempt.passed,
+    failureReason: normalizeImportedFailureReason(attempt.failureReason),
+    finishReason:
+      attempt.failureReason === 'time-expired'
+        ? ('timer-expired' as const)
+        : ('user-finished' as const),
+  }));
 
 const legacyExamAttemptSchema = z
   .object({
@@ -59,9 +122,12 @@ const legacyExamAttemptSchema = z
   })
   .transform((attempt) => ({
     id: attempt.id,
+    sessionId: `import-v1-${attempt.id ?? `${attempt.startedAt}-${attempt.finishedAt}`}`,
     startedAt: attempt.startedAt,
     finishedAt: attempt.finishedAt,
-    durationSeconds: attempt.durationSeconds,
+    mainDurationSeconds: attempt.durationSeconds,
+    additionalDurationSeconds: 0,
+    totalDurationSeconds: attempt.durationSeconds,
     mainAnswers: attempt.answers.map((answer) => ({
       ...answer,
       blockNumber: legacyBlockNumber(answer.questionId),
@@ -70,11 +136,13 @@ const legacyExamAttemptSchema = z
     mainWrongAnswers: attempt.wrongAnswers,
     additionalWrongAnswers: 0,
     passed: attempt.wrongAnswers === 0,
-    failureReason: attempt.wrongAnswers === 0 ? undefined : 'legacy-incomplete',
+    failureReason: undefined,
+    finishReason: 'user-finished' as const,
   }));
 
 const examAttemptSchema = z.union([
   currentExamAttemptSchema,
+  versionTwoExamAttemptSchema,
   legacyExamAttemptSchema,
 ]);
 
@@ -82,7 +150,7 @@ const appStateSchema = z.object({ key: z.string().min(1), value: z.unknown() });
 
 export const progressExportSchema = z.object({
   format: z.literal('pdd-trainer-progress'),
-  version: z.union([z.literal(1), z.literal(2)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   exportedAt: z.string(),
   questionProgress: z.array(questionProgressSchema),
   examAttempts: z.array(examAttemptSchema),
@@ -99,7 +167,7 @@ export async function createProgressExport(): Promise<ProgressExport> {
   ]);
   return {
     format: 'pdd-trainer-progress',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     questionProgress,
     examAttempts,
@@ -160,4 +228,18 @@ export async function resetAllProgress(): Promise<void> {
       if (settings) await db.appState.put(settings);
     },
   );
+}
+
+function normalizeImportedFailureReason(
+  reason: string | undefined,
+): ExamFailureReason | undefined {
+  if (reason === 'three-errors') return 'three-or-more-errors';
+  if (
+    reason === 'three-or-more-errors' ||
+    reason === 'two-errors-in-one-block' ||
+    reason === 'additional-error'
+  ) {
+    return reason;
+  }
+  return undefined;
 }

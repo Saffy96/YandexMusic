@@ -2,6 +2,7 @@ import { db } from '../../db/database';
 import type {
   ActivePracticeSession,
   ActiveTicketSession,
+  AnswerSource,
   PracticeSource,
   QuestionProgress,
 } from '../../types/database';
@@ -15,6 +16,7 @@ const ACTIVE_PRACTICE_KEY = 'activePracticeSession';
 export async function recordQuestionAnswer(
   question: Question,
   selectedAnswerId: number,
+  source: AnswerSource,
 ): Promise<QuestionProgress> {
   const previous = await db.questionProgress.get(question.id);
   const correct = selectedAnswerId === question.correctAnswerId;
@@ -26,6 +28,22 @@ export async function recordQuestionAnswer(
     wrongAnswers: (previous?.wrongAnswers ?? 0) + (correct ? 0 : 1),
     correctStreak: review.correctStreak,
     totalAnswers: (previous?.totalAnswers ?? 0) + 1,
+    trainingCorrectAnswers:
+      (previous?.trainingCorrectAnswers ?? 0) +
+      (source === 'ticket' || source === 'training' ? Number(correct) : 0),
+    trainingWrongAnswers:
+      (previous?.trainingWrongAnswers ?? 0) +
+      (source === 'ticket' || source === 'training' ? Number(!correct) : 0),
+    examCorrectAnswers:
+      (previous?.examCorrectAnswers ?? 0) +
+      (source === 'exam-main' || source === 'exam-additional'
+        ? Number(correct)
+        : 0),
+    examWrongAnswers:
+      (previous?.examWrongAnswers ?? 0) +
+      (source === 'exam-main' || source === 'exam-additional'
+        ? Number(!correct)
+        : 0),
     isFavorite: previous?.isFavorite ?? false,
     isLearned: review.isLearned,
     lastAnswerCorrect: correct,
@@ -47,6 +65,10 @@ export async function toggleFavorite(questionId: string): Promise<boolean> {
     wrongAnswers: previous?.wrongAnswers ?? 0,
     correctStreak: previous?.correctStreak ?? 0,
     totalAnswers: previous?.totalAnswers ?? 0,
+    trainingCorrectAnswers: previous?.trainingCorrectAnswers ?? 0,
+    trainingWrongAnswers: previous?.trainingWrongAnswers ?? 0,
+    examCorrectAnswers: previous?.examCorrectAnswers ?? 0,
+    examWrongAnswers: previous?.examWrongAnswers ?? 0,
     isFavorite,
     isLearned: previous?.isLearned ?? false,
     lastAnswerCorrect: previous?.lastAnswerCorrect,

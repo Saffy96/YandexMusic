@@ -59,7 +59,7 @@ export async function getAppStatistics(
     failedExams: attempts.filter((attempt) => !attempt.passed).length,
     averageExamResult: average(attempts.map(mainCorrectAnswers)),
     averageExamSeconds: average(
-      attempts.map((attempt) => attempt.durationSeconds),
+      attempts.map((attempt) => attempt.totalDurationSeconds),
     ),
     bestExamResult: attempts.length
       ? Math.max(...attempts.map(mainCorrectAnswers))
@@ -168,10 +168,12 @@ export function calculateExamSummary(attempts: ExamAttempt[]) {
     passed: attempts.filter((attempt) => attempt.passed).length,
     failed: attempts.filter((attempt) => !attempt.passed).length,
     averageResult: average(attempts.map(mainCorrectAnswers)),
-    averageSeconds: average(attempts.map((attempt) => attempt.durationSeconds)),
+    averageSeconds: average(
+      attempts.map((attempt) => attempt.totalDurationSeconds),
+    ),
   };
 }
 
 function mainCorrectAnswers(attempt: ExamAttempt): number {
-  return Math.max(0, 20 - attempt.mainWrongAnswers);
+  return attempt.mainAnswers.filter((answer) => answer.isCorrect).length;
 }

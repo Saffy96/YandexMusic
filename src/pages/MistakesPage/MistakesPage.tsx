@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getMistakeProgress } from '../../features/progress/progressService';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import type { QuestionProgress } from '../../types/database';
-import { loadQuestionDatabase } from '../../utils/questions';
 
 export function MistakesPage() {
   const [corrected, setCorrected] = useState(false);
   const [progress, setProgress] = useState<QuestionProgress[]>([]);
   const [loading, setLoading] = useState(true);
-  const database = loadQuestionDatabase();
+  const { questions } = useQuestionDatabase();
   const load = useCallback(async () => {
     setLoading(true);
     setProgress(await getMistakeProgress(corrected));
@@ -16,16 +16,9 @@ export function MistakesPage() {
   }, [corrected]);
   useEffect(() => void load(), [load]);
   const questionsById = useMemo(
-    () =>
-      new Map(
-        database.success
-          ? database.questions.map((question) => [question.id, question])
-          : [],
-      ),
-    [database],
+    () => new Map(questions.map((question) => [question.id, question])),
+    [questions],
   );
-  if (!database.success)
-    return <div className="card text-red-700">{database.message}</div>;
   return (
     <section>
       <p className="text-sm font-bold uppercase tracking-widest text-orange-600">

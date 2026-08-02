@@ -23,7 +23,7 @@ describe('parseProgressExport', () => {
 
   it('отклоняет неизвестный формат', () => {
     expect(() =>
-      parseProgressExport(JSON.stringify({ ...validExport, version: 3 })),
+      parseProgressExport(JSON.stringify({ ...validExport, version: 4 })),
     ).toThrow('Неверный формат');
   });
 });

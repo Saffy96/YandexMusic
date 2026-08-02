@@ -6,8 +6,11 @@ export type {
   DailyActivity,
   ExamAnswer,
   ExamAttempt,
+  ExamFailureReason,
+  ExamFinishReason,
   ExamStage,
   ExamStatus,
+  AnswerSource,
   QuestionProgress,
   PracticeSource,
 } from '../types/database';

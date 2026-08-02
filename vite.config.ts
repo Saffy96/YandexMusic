@@ -44,14 +44,14 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
-        globPatterns: ['**/*.{js,css,html,json,png,jpg,jpeg,webp,svg}'],
+        globPatterns: ['**/*.{js,css,html,svg,webmanifest,ico}', 'icons/*.png'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: /\/questions\/.*\.(?:png|jpg|jpeg|webp|gif)$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'question-images-v1',
+              cacheName: 'question-images-v2',
               expiration: {
                 maxEntries: 800,
                 maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -61,9 +61,10 @@ export default defineConfig({
           },
           {
             urlPattern: /\/data\/questions-abm-2026\.json$/,
-            handler: 'StaleWhileRevalidate',
+            handler: 'NetworkFirst',
             options: {
-              cacheName: 'question-database-v1',
+              cacheName: 'question-database-v2',
+              networkTimeoutSeconds: 3,
               cacheableResponse: { statuses: [0, 200] },
             },
           },

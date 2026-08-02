@@ -2,6 +2,7 @@ export type Answer = {
   id: number;
   text: string;
   isCorrect: boolean;
+  explanation?: string;
 };
 
 export type QuestionImage = {
@@ -16,6 +17,8 @@ export type Question = {
   ticketNumber: number;
   questionNumber: number;
   blockNumber: number;
+  examBlockId?: number;
+  topicIds?: string[];
   text: string;
   answers: Answer[];
   correctAnswerId: number;
@@ -30,6 +33,7 @@ export type QuestionDatabaseMeta = {
   category: 'ABM';
   version: string;
   generatedAt?: string;
+  checkedAt?: string;
   ticketsCount: number;
   questionsPerTicket: number;
   questionsCount: number;

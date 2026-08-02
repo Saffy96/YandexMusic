@@ -7,7 +7,11 @@ import {
   saveExamSession,
 } from '../features/exam/examService';
 import { useExamStore } from '../store/examStore';
-import type { ActiveExamSession } from '../types/database';
+import type {
+  ActiveExamSession,
+  ExamFailureReason,
+  ExamFinishReason,
+} from '../types/database';
 import type { Question } from '../types/question';
 import {
   analyzeMainExamResult,
@@ -28,6 +32,7 @@ export function useExam(allQuestions: Question[]) {
     EXAM_DURATION_SECONDS,
   );
   const processingRef = useRef(false);
+  const latestSessionRef = useRef<ActiveExamSession | null>(session);
   const questionsById = useMemo(
     () => new Map(allQuestions.map((question) => [question.id, question])),
     [allQuestions],
@@ -56,16 +61,19 @@ export function useExam(allQuestions: Question[]) {
     async (
       targetSession: ActiveExamSession,
       passed: boolean,
-      failureReason?: string,
+      finishReason: ExamFinishReason,
+      failureReason?: ExamFailureReason,
       includeUnanswered = true,
     ) => {
       const attemptId = await finishExamSession(
         targetSession,
         allQuestions,
         passed,
+        finishReason,
         failureReason,
         includeUnanswered,
       );
+      latestSessionRef.current = null;
       setSession(null);
       navigate(`/exam/result/${attemptId}`, { replace: true });
     },
@@ -73,26 +81,31 @@ export function useExam(allQuestions: Question[]) {
   );
 
   const processMain = useCallback(
-    async (targetSession: ActiveExamSession, timeExpired: boolean) => {
+    async (
+      targetSession: ActiveExamSession,
+      finishReason: ExamFinishReason,
+    ) => {
       const questions = targetSession.mainQuestionIds.flatMap(
         (id) => questionsById.get(id) ?? [],
       );
       const result = analyzeMainExamResult(
         buildExamAnswers(questions, targetSession.mainAnswers),
-        timeExpired,
       );
       if (result.status === 'passed') {
-        await complete(targetSession, true);
+        await complete(targetSession, true, finishReason);
         return;
       }
       if (result.status === 'failed') {
-        await complete(targetSession, false, result.reason);
+        await complete(targetSession, false, finishReason, result.reason);
         return;
       }
+      const wrongQuestions = result.wrongAnswers.flatMap(
+        (answer) => questionsById.get(answer.questionId) ?? [],
+      );
       const additional = selectAdditionalQuestions(
         allQuestions,
         targetSession.mainQuestionIds,
-        result.requiredBlocks,
+        wrongQuestions,
       );
       const startedAt = new Date();
       const updated: ActiveExamSession = {
@@ -100,16 +113,22 @@ export function useExam(allQuestions: Question[]) {
         stage: 'additional',
         status: 'additional-required',
         stageStartedAt: startedAt.toISOString(),
+        mainFinishedAt: startedAt.toISOString(),
         expiresAt: new Date(
           startedAt.getTime() + result.additionalDurationSeconds * 1000,
         ).toISOString(),
-        additionalQuestionIds: additional.map((question) => question.id),
+        additionalQuestionIds: additional.questions.map(
+          (question) => question.id,
+        ),
         additionalAnswers: {},
         currentPosition: 0,
         remainingSeconds: result.additionalDurationSeconds,
+        additionalSelectionMode: additional.selectionMode,
+        requestedTopics: additional.requestedTopics,
         updatedAt: startedAt.toISOString(),
       };
       await saveExamSession(updated);
+      latestSessionRef.current = updated;
       setRemainingSeconds(result.additionalDurationSeconds);
       setSession(updated);
       processingRef.current = false;
@@ -118,25 +137,33 @@ export function useExam(allQuestions: Question[]) {
   );
 
   const finishStage = useCallback(
-    async (targetSession: ActiveExamSession, timeExpired = false) => {
+    async (
+      targetSession: ActiveExamSession,
+      finishReason: ExamFinishReason = 'user-finished',
+    ) => {
       if (processingRef.current) return;
       processingRef.current = true;
       setError(null);
       try {
-        if (targetSession.stage === 'main') {
-          await processMain(targetSession, timeExpired);
+        const latestSession = latestSessionRef.current;
+        const sessionToFinish =
+          latestSession?.sessionId === targetSession.sessionId
+            ? latestSession
+            : targetSession;
+        if (sessionToFinish.stage === 'main') {
+          await processMain(sessionToFinish, finishReason);
           return;
         }
-        const questions = targetSession.additionalQuestionIds.flatMap(
+        const questions = sessionToFinish.additionalQuestionIds.flatMap(
           (id) => questionsById.get(id) ?? [],
         );
         const result = calculateAdditionalResult(
-          buildExamAnswers(questions, targetSession.additionalAnswers),
-          timeExpired,
+          buildExamAnswers(questions, sessionToFinish.additionalAnswers),
         );
         await complete(
-          targetSession,
+          sessionToFinish,
           result.status === 'passed',
+          finishReason,
           result.status === 'failed' ? result.reason : undefined,
         );
       } catch (cause: unknown) {
@@ -156,13 +183,14 @@ export function useExam(allQuestions: Question[]) {
     void loadExamSession()
       .then(async (stored) => {
         if (!active || !stored) return;
+        latestSessionRef.current = stored;
         setSession(stored);
         const remaining = Math.max(
           0,
           Math.ceil((new Date(stored.expiresAt).getTime() - Date.now()) / 1000),
         );
         setRemainingSeconds(remaining);
-        if (remaining === 0) await finishStage(stored, true);
+        if (remaining === 0) await finishStage(stored, 'timer-expired');
       })
       .catch((cause: unknown) => {
         if (active) {
@@ -189,7 +217,7 @@ export function useExam(allQuestions: Question[]) {
         Math.ceil((new Date(session.expiresAt).getTime() - Date.now()) / 1000),
       );
       setRemainingSeconds(remaining);
-      if (remaining === 0) void finishStage(session, true);
+      if (remaining === 0) void finishStage(session, 'timer-expired');
     };
     updateTimer();
     const interval = window.setInterval(updateTimer, 1000);
@@ -202,6 +230,7 @@ export function useExam(allQuestions: Question[]) {
     const selected = selectExamQuestions(allQuestions);
     const startedAt = new Date();
     const newSession: ActiveExamSession = {
+      sessionId: crypto.randomUUID(),
       mode: 'exam',
       stage: 'main',
       status: 'in-progress',
@@ -219,6 +248,7 @@ export function useExam(allQuestions: Question[]) {
       updatedAt: startedAt.toISOString(),
     };
     await saveExamSession(newSession);
+    latestSessionRef.current = newSession;
     setRemainingSeconds(EXAM_DURATION_SECONDS);
     setSession(newSession);
   };
@@ -241,6 +271,7 @@ export function useExam(allQuestions: Question[]) {
       remainingSeconds,
       updatedAt: new Date().toISOString(),
     };
+    latestSessionRef.current = updated;
     setSession(updated);
     await saveExamSession(updated);
     if (session.stage === 'main') {
@@ -253,7 +284,13 @@ export function useExam(allQuestions: Question[]) {
       if (partialResult.status === 'failed') {
         processingRef.current = true;
         try {
-          await complete(updated, false, partialResult.reason, false);
+          await complete(
+            updated,
+            false,
+            'automatic-failure',
+            partialResult.reason,
+            false,
+          );
         } catch (cause: unknown) {
           setError(
             cause instanceof Error
@@ -271,7 +308,13 @@ export function useExam(allQuestions: Question[]) {
     ) {
       processingRef.current = true;
       try {
-        await complete(updated, false, 'additional-error', false);
+        await complete(
+          updated,
+          false,
+          'automatic-failure',
+          'additional-error',
+          false,
+        );
       } catch (cause: unknown) {
         setError(
           cause instanceof Error
@@ -283,7 +326,7 @@ export function useExam(allQuestions: Question[]) {
       return;
     }
     if (Object.keys(stageAnswers).length === examQuestions.length) {
-      await finishStage(updated);
+      await finishStage(updated, 'all-answered');
     }
   };
 
@@ -295,12 +338,14 @@ export function useExam(allQuestions: Question[]) {
       remainingSeconds,
       updatedAt: new Date().toISOString(),
     };
+    latestSessionRef.current = updated;
     setSession(updated);
     await saveExamSession(updated);
   };
 
   const discard = async () => {
     await clearExamSession();
+    latestSessionRef.current = null;
     setSession(null);
   };
 

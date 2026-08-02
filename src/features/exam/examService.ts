@@ -1,31 +1,32 @@
 import { db } from '../../db/database';
-import type { ActiveExamSession, ExamAttempt } from '../../types/database';
+import type {
+  ActiveExamSession,
+  ExamAttempt,
+  ExamFailureReason,
+  ExamFinishReason,
+} from '../../types/database';
 import type { Question } from '../../types/question';
 import { buildExamAnswers } from '../../utils/exam';
 import { recordQuestionAnswer } from '../progress/progressService';
+import { parseExamSession } from './examSessionSchema';
 
 const ACTIVE_EXAM_KEY = 'activeExamSession';
-const MAX_RESTORE_AGE_MS = 60 * 60 * 1000;
 
 export async function saveExamSession(
   session: ActiveExamSession,
 ): Promise<void> {
-  await db.appState.put({ key: ACTIVE_EXAM_KEY, value: session });
+  const valid = parseExamSession(session);
+  if (!valid)
+    throw new Error('Невозможно сохранить повреждённое состояние экзамена');
+  await db.appState.put({ key: ACTIVE_EXAM_KEY, value: valid });
 }
 
 export async function loadExamSession(): Promise<ActiveExamSession | null> {
   const state = await db.appState.get(ACTIVE_EXAM_KEY);
   if (!state) return null;
-  if (!isExamSession(state.value)) {
-    await clearExamSession();
-    return null;
-  }
-  const age = Date.now() - new Date(state.value.startedAt).getTime();
-  if (age > MAX_RESTORE_AGE_MS || age < 0) {
-    await clearExamSession();
-    return null;
-  }
-  return state.value;
+  const session = parseExamSession(state.value);
+  if (!session) await clearExamSession();
+  return session;
 }
 
 export async function clearExamSession(): Promise<void> {
@@ -36,7 +37,8 @@ export async function finishExamSession(
   session: ActiveExamSession,
   allQuestions: Question[],
   passed: boolean,
-  failureReason?: string,
+  finishReason: ExamFinishReason,
+  failureReason?: ExamFailureReason,
   includeUnanswered = true,
   finishedAt = new Date(),
 ): Promise<number> {
@@ -66,14 +68,22 @@ export async function finishExamSession(
   const additionalAnswers = includeUnanswered
     ? allAdditionalAnswers
     : allAdditionalAnswers.filter((answer) => answer.selectedAnswerId !== null);
+  const mainFinishedAt = new Date(session.mainFinishedAt ?? finishedAt);
   const attempt: ExamAttempt = {
+    sessionId: session.sessionId,
     startedAt: session.startedAt,
     finishedAt: finishedAt.toISOString(),
-    durationSeconds: Math.max(
-      0,
-      Math.round(
-        (finishedAt.getTime() - new Date(session.startedAt).getTime()) / 1000,
-      ),
+    mainDurationSeconds: secondsBetween(
+      new Date(session.startedAt),
+      mainFinishedAt,
+    ),
+    additionalDurationSeconds:
+      session.stage === 'additional'
+        ? secondsBetween(new Date(session.stageStartedAt), finishedAt)
+        : 0,
+    totalDurationSeconds: secondsBetween(
+      new Date(session.startedAt),
+      finishedAt,
     ),
     mainAnswers,
     additionalAnswers,
@@ -83,29 +93,60 @@ export async function finishExamSession(
     ).length,
     passed,
     failureReason,
+    finishReason,
   };
 
-  const id = await db.transaction(
-    'rw',
-    db.examAttempts,
-    db.appState,
-    db.questionProgress,
-    async () => {
-      for (const answer of [...mainAnswers, ...additionalAnswers]) {
-        const question = questionsById.get(answer.questionId);
-        if (question && answer.selectedAnswerId !== null) {
-          await recordQuestionAnswer(question, answer.selectedAnswerId);
+  try {
+    return await db.transaction(
+      'rw',
+      db.examAttempts,
+      db.appState,
+      db.questionProgress,
+      async () => {
+        const existing = await db.examAttempts
+          .where('sessionId')
+          .equals(session.sessionId)
+          .first();
+        if (existing?.id !== undefined) return existing.id;
+        for (const answer of mainAnswers) {
+          const question = questionsById.get(answer.questionId);
+          if (question && answer.selectedAnswerId !== null) {
+            await recordQuestionAnswer(
+              question,
+              answer.selectedAnswerId,
+              'exam-main',
+            );
+          }
         }
-      }
-      const attemptId = await db.examAttempts.add(attempt);
-      await db.appState.delete(ACTIVE_EXAM_KEY);
-      return attemptId;
-    },
-  );
-  if (id === undefined) {
-    throw new Error('IndexedDB не вернула ID экзаменационной попытки');
+        for (const answer of additionalAnswers) {
+          const question = questionsById.get(answer.questionId);
+          if (question && answer.selectedAnswerId !== null) {
+            await recordQuestionAnswer(
+              question,
+              answer.selectedAnswerId,
+              'exam-additional',
+            );
+          }
+        }
+        const attemptId = await db.examAttempts.add(attempt);
+        const active = await db.appState.get(ACTIVE_EXAM_KEY);
+        const activeSession = parseExamSession(active?.value);
+        if (activeSession?.sessionId === session.sessionId) {
+          await db.appState.delete(ACTIVE_EXAM_KEY);
+        }
+        if (attemptId === undefined)
+          throw new Error('IndexedDB не вернула ID экзаменационной попытки');
+        return attemptId;
+      },
+    );
+  } catch (error) {
+    const existing = await db.examAttempts
+      .where('sessionId')
+      .equals(session.sessionId)
+      .first();
+    if (existing?.id !== undefined) return existing.id;
+    throw error;
   }
-  return id;
 }
 
 export async function getExamAttempt(
@@ -118,27 +159,6 @@ export async function getRecentExamAttempts(limit = 5): Promise<ExamAttempt[]> {
   return db.examAttempts.orderBy('startedAt').reverse().limit(limit).toArray();
 }
 
-function isExamSession(value: unknown): value is ActiveExamSession {
-  if (typeof value !== 'object' || value === null) return false;
-  const session = value as Partial<ActiveExamSession>;
-  const additionalLength = session.additionalQuestionIds?.length ?? -1;
-  return (
-    session.mode === 'exam' &&
-    (session.stage === 'main' || session.stage === 'additional') &&
-    (session.status === 'in-progress' ||
-      session.status === 'additional-required') &&
-    typeof session.startedAt === 'string' &&
-    typeof session.stageStartedAt === 'string' &&
-    typeof session.expiresAt === 'string' &&
-    Array.isArray(session.mainQuestionIds) &&
-    session.mainQuestionIds.length === 20 &&
-    Array.isArray(session.additionalQuestionIds) &&
-    [0, 5, 10].includes(additionalLength) &&
-    typeof session.mainAnswers === 'object' &&
-    session.mainAnswers !== null &&
-    typeof session.additionalAnswers === 'object' &&
-    session.additionalAnswers !== null &&
-    typeof session.currentPosition === 'number' &&
-    typeof session.remainingSeconds === 'number'
-  );
+function secondsBetween(start: Date, end: Date): number {
+  return Math.max(0, Math.round((end.getTime() - start.getTime()) / 1000));
 }

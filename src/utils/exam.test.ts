@@ -8,10 +8,9 @@ import {
   selectAdditionalQuestions,
   selectExamQuestions,
 } from './exam';
-import { loadQuestionDatabase } from './questions';
+import { loadTestQuestionDatabase } from '../test/loadQuestionDatabase';
 
-const database = loadQuestionDatabase();
-if (!database.success) throw new Error(database.message);
+const database = loadTestQuestionDatabase();
 const allQuestions = database.questions;
 const mainQuestions = selectExamQuestions(allQuestions, () => 0.42);
 
@@ -64,12 +63,12 @@ describe('действующие правила экзамена', () => {
     const additional = selectAdditionalQuestions(
       allQuestions,
       mainQuestions.map((item) => item.id),
-      [1],
+      [mainQuestions[0]!],
       () => 0.25,
     );
-    expect(calculateAdditionalResult(correctAnswers(additional)).status).toBe(
-      'passed',
-    );
+    expect(
+      calculateAdditionalResult(correctAnswers(additional.questions)).status,
+    ).toBe('passed');
   });
 
   it('любая ошибка в дополнительной части — не сдан', () => {
@@ -101,16 +100,14 @@ describe('действующие правила экзамена', () => {
   it('три ошибки — не сдан', () => {
     expect(analyzeMainExamResult(answersWithErrors([0, 5, 10]))).toMatchObject({
       status: 'failed',
-      reason: 'three-errors',
+      reason: 'three-or-more-errors',
     });
   });
 
   it('тайм-аут с одним пропущенным вопросом назначает допблок', () => {
     const answers = answersWithErrors([]);
     answers[0] = { ...answers[0]!, selectedAnswerId: null, isCorrect: false };
-    expect(analyzeMainExamResult(answers, true).status).toBe(
-      'additional-required',
-    );
+    expect(analyzeMainExamResult(answers).status).toBe('additional-required');
   });
 
   it('тайм-аут с двумя пропусками одного блока — не сдан', () => {
@@ -121,7 +118,7 @@ describe('действующие правила экзамена', () => {
         selectedAnswerId: null,
         isCorrect: false,
       };
-    expect(analyzeMainExamResult(answers, true)).toMatchObject({
+    expect(analyzeMainExamResult(answers)).toMatchObject({
       status: 'failed',
       reason: 'two-errors-in-one-block',
     });
@@ -131,10 +128,10 @@ describe('действующие правила экзамена', () => {
     const additional = selectAdditionalQuestions(
       allQuestions,
       mainQuestions.map((item) => item.id),
-      [1, 2],
+      [mainQuestions[0]!, mainQuestions[5]!],
       () => 0.75,
     );
-    const ids = additional.map((item) => item.id);
+    const ids = additional.questions.map((item) => item.id);
     expect(ids).toHaveLength(10);
     expect(new Set(ids).size).toBe(10);
     expect(ids.some((id) => mainQuestions.some((item) => item.id === id))).toBe(

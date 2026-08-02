@@ -1,27 +1,14 @@
 import { TicketCard } from '../../components/TicketCard/TicketCard';
 import { useTicketProgress } from '../../hooks/useTicketProgress';
-import { loadQuestionDatabase } from '../../utils/questions';
+import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
+import type { Question } from '../../types/question';
 
 export function TicketsPage() {
-  const database = loadQuestionDatabase();
-  if (!database.success) {
-    return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-5 font-semibold text-red-800">
-        {database.message}
-      </div>
-    );
-  }
-  return <TicketsContent questions={database.questions} />;
+  const { questions } = useQuestionDatabase();
+  return <TicketsContent questions={questions} />;
 }
 
-function TicketsContent({
-  questions,
-}: {
-  questions: Extract<
-    ReturnType<typeof loadQuestionDatabase>,
-    { success: true }
-  >['questions'];
-}) {
+function TicketsContent({ questions }: { questions: Question[] }) {
   const { summaries, loading } = useTicketProgress(questions);
   return (
     <section>

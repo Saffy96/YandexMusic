@@ -77,7 +77,70 @@ class PddDatabase extends Dexie {
             delete legacy.wrongAnswers;
             delete legacy.correctAnswers;
           });
-        await transaction.table('appState').delete('activeExamSession');
+      });
+    this.version(4)
+      .stores({
+        questionProgress:
+          'questionId, isFavorite, isLearned, wrongAnswers, nextReviewAt',
+        examAttempts: '++id,&sessionId,startedAt,finishedAt,passed',
+        appState: 'key',
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table<QuestionProgress>('questionProgress')
+          .toCollection()
+          .modify((progress) => {
+            progress.trainingCorrectAnswers ??= progress.correctAnswers;
+            progress.trainingWrongAnswers ??= progress.wrongAnswers;
+            progress.examCorrectAnswers ??= 0;
+            progress.examWrongAnswers ??= 0;
+          });
+        await transaction
+          .table('examAttempts')
+          .toCollection()
+          .modify((record) => {
+            const attempt = record as unknown as {
+              id?: number;
+              sessionId?: string;
+              durationSeconds?: number;
+              mainDurationSeconds?: number;
+              additionalDurationSeconds?: number;
+              totalDurationSeconds?: number;
+              failureReason?: string;
+              finishReason?: string;
+              [key: string]: unknown;
+            };
+            const duration = Math.max(0, attempt.durationSeconds ?? 0);
+            attempt.sessionId ??= `legacy-attempt-${attempt.id ?? crypto.randomUUID()}`;
+            attempt.mainDurationSeconds ??= duration;
+            attempt.additionalDurationSeconds ??= 0;
+            attempt.totalDurationSeconds ??= duration;
+            if (attempt.failureReason === 'three-errors') {
+              attempt.failureReason = 'three-or-more-errors';
+            } else if (attempt.failureReason === 'time-expired') {
+              delete attempt.failureReason;
+              attempt.finishReason = 'timer-expired';
+            } else if (attempt.failureReason === 'legacy-incomplete') {
+              delete attempt.failureReason;
+            }
+            attempt.finishReason ??= 'user-finished';
+            delete attempt.durationSeconds;
+          });
+        const activeState = await transaction
+          .table('appState')
+          .get('activeExamSession');
+        if (activeState?.value && typeof activeState.value === 'object') {
+          const session = activeState.value as Record<string, unknown>;
+          if (session.mode === 'exam') {
+            session.sessionId ??= crypto.randomUUID();
+            if (session.stage === 'additional') {
+              session.mainFinishedAt ??= session.stageStartedAt;
+              session.additionalSelectionMode ??= 'block-fallback';
+              session.requestedTopics ??= [];
+            }
+            await transaction.table('appState').put(activeState);
+          }
+        }
       });
   }
 }

@@ -8,6 +8,10 @@ const base: QuestionProgress = {
   wrongAnswers: 1,
   correctStreak: 0,
   totalAnswers: 1,
+  trainingCorrectAnswers: 0,
+  trainingWrongAnswers: 1,
+  examCorrectAnswers: 0,
+  examWrongAnswers: 0,
   isFavorite: false,
   isLearned: false,
 };

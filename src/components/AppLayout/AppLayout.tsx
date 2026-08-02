@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { PwaInstallButton } from '../PwaInstallButton/PwaInstallButton';
 import { PwaStatus } from '../PwaStatus/PwaStatus';
+import { PwaUpdatePrompt } from '../PwaUpdatePrompt/PwaUpdatePrompt';
 
 const links = [
   { to: '/', label: 'Главная', icon: '⌂' },
@@ -55,6 +56,7 @@ export function AppLayout() {
         </div>
       </nav>
       <PwaStatus />
+      <PwaUpdatePrompt />
     </div>
   );
 }

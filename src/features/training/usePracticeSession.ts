@@ -67,7 +67,7 @@ export function usePracticeSession(
     const updatedAnswers = { ...answers, [currentQuestion.id]: answerId };
     setAnswers(updatedAnswers);
     try {
-      await recordQuestionAnswer(currentQuestion, answerId);
+      await recordQuestionAnswer(currentQuestion, answerId, 'training');
       await saveActivePracticeSession({
         mode: 'practice',
         source,
