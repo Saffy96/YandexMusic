@@ -37,7 +37,7 @@ export function useTicketProgress(questions: Question[]) {
   return { summaries, loading, refresh };
 }
 
-function summarizeTicket(
+export function summarizeTicket(
   ticketNumber: number,
   questions: Question[],
   progress: Map<string, QuestionProgress>,
@@ -49,11 +49,20 @@ function summarizeTicket(
     .map((question) => progress.get(question.id))
     .filter((record): record is QuestionProgress => record !== undefined);
   const answered = records.filter((record) => record.totalAnswers > 0).length;
+  const needsReview = (record: QuestionProgress) =>
+    record.totalAnswers > 0 &&
+    record.wrongAnswers > 0 &&
+    record.correctStreak < 3;
   return {
     ticketNumber,
     answered,
-    correct: records.filter((record) => record.lastAnswerCorrect).length,
-    mistakes: records.filter((record) => record.wrongAnswers > 0).length,
+    correct: records.filter(
+      (record) =>
+        record.totalAnswers > 0 &&
+        record.lastAnswerCorrect &&
+        !needsReview(record),
+    ).length,
+    mistakes: records.filter(needsReview).length,
     percentage: Math.round((answered / 20) * 100),
     status:
       answered === 0

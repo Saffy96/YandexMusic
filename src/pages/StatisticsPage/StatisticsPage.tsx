@@ -22,7 +22,11 @@ function StatisticsContent({ questions }: { questions: Question[] }) {
   const metrics = [
     ['Всего ответов', statistics.totalAnswers],
     ['Правильных', `${statistics.accuracy}%`],
-    ['Изучено', statistics.studiedQuestions],
+    [
+      'Пройдено хотя бы раз',
+      `${statistics.studiedQuestions} из ${questions.length}`,
+    ],
+    ['Закреплено', `${statistics.learnedQuestions} из ${questions.length}`],
     ['Текущих ошибок', statistics.currentMistakes],
     ['Исправлено', statistics.correctedMistakes],
     ['Сдано экзаменов', statistics.passedExams],
@@ -43,6 +47,16 @@ function StatisticsContent({ questions }: { questions: Question[] }) {
             <span className="text-sm text-slate-500">{label}</span>
           </div>
         ))}
+      </div>
+      <div className="card mt-4 text-sm leading-relaxed text-slate-600">
+        <p>
+          <strong>Пройдено хотя бы раз</strong> — вопросы, на которые вы уже
+          отвечали. <strong>Закреплено</strong> — вопросы с 5 правильными
+          ответами подряд.
+        </p>
+        <p className="mt-2">
+          Ошибка считается исправленной после 3 правильных ответов подряд.
+        </p>
       </div>
       <section className="card mt-6">
         <h2 className="text-xl font-black">Активность за 7 дней</h2>
@@ -82,7 +96,7 @@ function StatisticsContent({ questions }: { questions: Question[] }) {
                 />
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                Изучено: {item.answered}/20
+                Отвечено: {item.answered}/20
               </p>
             </div>
           ))}

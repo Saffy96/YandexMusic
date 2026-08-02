@@ -21,7 +21,7 @@ export function TicketCard({ summary }: { summary: TicketProgressSummary }) {
           </p>
         </div>
         <span className="rounded-xl bg-blue-50 px-2.5 py-1 text-sm font-black text-primary">
-          {summary.percentage}%
+          Пройдено {summary.percentage}%
         </span>
       </div>
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
@@ -41,7 +41,8 @@ export function TicketCard({ summary }: { summary: TicketProgressSummary }) {
           <strong className="block text-base">{summary.correct}</strong>верно
         </span>
         <span className="rounded-xl bg-red-50 p-2 text-red-700">
-          <strong className="block text-base">{summary.mistakes}</strong>ошибок
+          <strong className="block text-base">{summary.mistakes}</strong>
+          повторить
         </span>
       </div>
     </Link>

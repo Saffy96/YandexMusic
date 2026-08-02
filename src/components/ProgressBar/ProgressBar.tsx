@@ -1,7 +1,15 @@
-type ProgressBarProps = { current: number; total: number };
+type ProgressBarProps = {
+  current: number;
+  total: number;
+  completed?: number;
+};
 
-export function ProgressBar({ current, total }: ProgressBarProps) {
-  const percentage = total === 0 ? 0 : Math.round((current / total) * 100);
+export function ProgressBar({
+  current,
+  total,
+  completed = current,
+}: ProgressBarProps) {
+  const percentage = total === 0 ? 0 : Math.round((completed / total) * 100);
   return (
     <div>
       <div className="mb-2 flex justify-between text-sm font-semibold text-slate-500">
@@ -13,7 +21,7 @@ export function ProgressBar({ current, total }: ProgressBarProps) {
       <div
         className="h-2 overflow-hidden rounded-full bg-slate-200"
         role="progressbar"
-        aria-valuenow={current}
+        aria-valuenow={completed}
         aria-valuemin={0}
         aria-valuemax={total}
       >

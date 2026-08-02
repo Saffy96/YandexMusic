@@ -37,7 +37,7 @@ function TicketSession({
 }) {
   const session = useTicketSession(questions, ticketNumber);
   useAutoAdvance(
-    session.selectedAnswerId !== null,
+    session.shouldAutoAdvance,
     session.saving,
     () => void session.next(),
   );
@@ -89,7 +89,53 @@ function TicketSession({
         </Link>
         <span className="font-extrabold">Билет {ticketNumber}</span>
       </div>
-      <ProgressBar current={session.position} total={questions.length} />
+      <ProgressBar
+        current={session.position}
+        total={questions.length}
+        completed={session.answeredCount}
+      />
+      <div className="card my-3 p-3">
+        <p className="mb-2 text-sm font-bold text-slate-600">
+          Перейти к вопросу
+        </p>
+        <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+          {questions.map((question, index) => {
+            const answerId = session.answers[question.id];
+            const answered = answerId !== undefined;
+            const correct = answerId === question.correctAnswerId;
+            const current = index === session.position;
+            const answerState = correct
+              ? ', отвечено верно'
+              : ', допущена ошибка';
+            return (
+              <button
+                key={question.id}
+                type="button"
+                disabled={session.saving}
+                onClick={() => void session.goTo(index)}
+                aria-label={`Перейти к вопросу ${index + 1}${
+                  answered ? answerState : ''
+                }`}
+                aria-current={current ? 'step' : undefined}
+                className={`tap-target rounded-xl border text-sm font-black transition disabled:opacity-60 ${
+                  answered
+                    ? correct
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                      : 'border-red-300 bg-red-50 text-red-700'
+                    : 'border-slate-200 bg-white text-slate-600'
+                } ${current ? 'ring-2 ring-primary ring-offset-2' : ''}`}
+              >
+                {index + 1}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+          <span>Зелёный — верно</span>
+          <span>Красный — ошибка</span>
+          <span>Синий контур — текущий</span>
+        </div>
+      </div>
       <QuestionCard
         question={session.currentQuestion}
         selectedAnswerId={session.selectedAnswerId}
@@ -109,7 +155,7 @@ function TicketSession({
           label={
             session.saving
               ? 'Сохраняем…'
-              : session.position === questions.length - 1
+              : session.answeredCount === questions.length
                 ? 'Показать результат'
                 : 'Следующий вопрос'
           }

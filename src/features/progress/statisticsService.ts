@@ -32,16 +32,23 @@ export type AppStatistics = {
   topics: GroupStatistic[];
 };
 
-export async function getAppStatistics(
-  questions: Question[],
-): Promise<AppStatistics> {
-  const [progress, attempts, activityStates] = await Promise.all([
-    db.questionProgress.toArray(),
-    db.examAttempts.toArray(),
-    db.appState.filter((state) => state.key.startsWith('activity:')).toArray(),
-  ]);
+export type QuestionProgressSummary = Pick<
+  AppStatistics,
+  | 'totalAnswers'
+  | 'correctAnswers'
+  | 'accuracy'
+  | 'studiedQuestions'
+  | 'learnedQuestions'
+  | 'currentMistakes'
+  | 'correctedMistakes'
+>;
+
+export function summarizeQuestionProgress(
+  progress: QuestionProgress[],
+): QuestionProgressSummary {
   const totalAnswers = sum(progress.map((item) => item.totalAnswers));
   const correctAnswers = sum(progress.map((item) => item.correctAnswers));
+
   return {
     totalAnswers,
     correctAnswers,
@@ -54,6 +61,20 @@ export async function getAppStatistics(
     correctedMistakes: progress.filter(
       (item) => item.wrongAnswers > 0 && item.correctStreak >= 3,
     ).length,
+  };
+}
+
+export async function getAppStatistics(
+  questions: Question[],
+): Promise<AppStatistics> {
+  const [progress, attempts, activityStates] = await Promise.all([
+    db.questionProgress.toArray(),
+    db.examAttempts.toArray(),
+    db.appState.filter((state) => state.key.startsWith('activity:')).toArray(),
+  ]);
+  const progressSummary = summarizeQuestionProgress(progress);
+  return {
+    ...progressSummary,
     favorites: progress.filter((item) => item.isFavorite).length,
     passedExams: attempts.filter((attempt) => attempt.passed).length,
     failedExams: attempts.filter((attempt) => !attempt.passed).length,

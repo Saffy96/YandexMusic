@@ -15,6 +15,9 @@ export function useTicketSession(questions: Question[], ticketNumber: number) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastAnsweredQuestionId, setLastAnsweredQuestionId] = useState<
+    string | null
+  >(null);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const currentQuestion = questions[position];
   const selectedAnswerId = currentQuestion
@@ -28,6 +31,7 @@ export function useTicketSession(questions: Question[], ticketNumber: number) {
       ).length,
     [answers, questions],
   );
+  const answeredCount = Object.keys(answers).length;
 
   useEffect(() => {
     let active = true;
@@ -84,6 +88,7 @@ export function useTicketSession(questions: Question[], ticketNumber: number) {
       return;
     const updatedAnswers = { ...answers, [currentQuestion.id]: answerId };
     setAnswers(updatedAnswers);
+    setLastAnsweredQuestionId(currentQuestion.id);
     setSaving(true);
     setError(null);
     try {
@@ -106,12 +111,18 @@ export function useTicketSession(questions: Question[], ticketNumber: number) {
   };
 
   const next = async () => {
-    const nextPosition = Math.min(position + 1, questions.length);
-    setPosition(nextPosition);
-    if (nextPosition >= questions.length) {
+    setLastAnsweredQuestionId(null);
+    const nextPosition = findNextUnansweredPosition(
+      questions,
+      answers,
+      position,
+    );
+    if (nextPosition === -1) {
+      setPosition(questions.length);
       await clearActiveTicketSession();
       return;
     }
+    setPosition(nextPosition);
     await saveActiveTicketSession({
       mode: 'ticket',
       ticketNumber,
@@ -122,9 +133,40 @@ export function useTicketSession(questions: Question[], ticketNumber: number) {
     });
   };
 
+  const goTo = async (nextPosition: number) => {
+    if (
+      saving ||
+      !Number.isInteger(nextPosition) ||
+      nextPosition < 0 ||
+      nextPosition >= questions.length ||
+      nextPosition === position
+    )
+      return;
+    setLastAnsweredQuestionId(null);
+    setPosition(nextPosition);
+    setError(null);
+    try {
+      await saveActiveTicketSession({
+        mode: 'ticket',
+        ticketNumber,
+        questionIds: questions.map((question) => question.id),
+        answers,
+        currentPosition: nextPosition,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (cause: unknown) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Не удалось сохранить позицию',
+      );
+    }
+  };
+
   const restart = async () => {
     setPosition(0);
     setAnswers({});
+    setLastAnsweredQuestionId(null);
     await clearActiveTicketSession();
   };
 
@@ -145,13 +187,32 @@ export function useTicketSession(questions: Question[], ticketNumber: number) {
     selectedAnswerId,
     finished,
     correctCount,
+    answeredCount,
+    answers,
     loading,
     saving,
     error,
     answer,
     next,
+    goTo,
     restart,
     isFavorite: currentQuestion ? favoriteIds.has(currentQuestion.id) : false,
     toggleFavorite,
+    shouldAutoAdvance:
+      currentQuestion?.id === lastAnsweredQuestionId &&
+      selectedAnswerId !== null,
   };
+}
+
+export function findNextUnansweredPosition(
+  questions: Question[],
+  answers: Record<string, number>,
+  currentPosition: number,
+): number {
+  for (let offset = 1; offset <= questions.length; offset += 1) {
+    const position = (currentPosition + offset) % questions.length;
+    const question = questions[position];
+    if (question && answers[question.id] === undefined) return position;
+  }
+  return -1;
 }

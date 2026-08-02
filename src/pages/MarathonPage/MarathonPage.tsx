@@ -83,9 +83,12 @@ export function MarathonPage() {
     <section className={marathon.selectedAnswerId !== null ? 'pb-20' : ''}>
       <div className="card py-4">
         <div className="flex items-end justify-between gap-3">
-          <strong>
-            {marathon.answeredCount} из {total}
-          </strong>
+          <div>
+            <p className="text-xs font-bold text-slate-500">Прогресс марафона</p>
+            <strong>
+              {marathon.answeredCount} из {total}
+            </strong>
+          </div>
           <span className="font-black text-primary">
             {progress.replace('.', ',')}%
           </span>

@@ -69,8 +69,9 @@ export function HomePage() {
 function HomeContent({ questions }: { questions: Question[] }) {
   const { statistics } = useStatistics(questions);
   const { readiness, error: readinessError } = useReadiness(questions);
-  const learnedPercent = statistics
-    ? Math.round((statistics.learnedQuestions / 800) * 100)
+  const totalQuestions = questions.length || 800;
+  const studiedPercent = statistics
+    ? Math.round((statistics.studiedQuestions / totalQuestions) * 100)
     : 0;
   return (
     <section>
@@ -86,21 +87,27 @@ function HomeContent({ questions }: { questions: Question[] }) {
       <div className="card mt-6">
         <div className="flex items-end justify-between">
           <div>
-            <p className="text-sm font-bold text-slate-500">Изучено вопросов</p>
+            <p className="text-sm font-bold text-slate-500">
+              Пройдено хотя бы раз
+            </p>
             <strong className="text-3xl">
-              {statistics?.learnedQuestions ?? 0} из 800
+              {statistics?.studiedQuestions ?? 0} из {totalQuestions}
             </strong>
           </div>
           <span className="text-xl font-black text-primary">
-            {learnedPercent}%
+            {studiedPercent}%
           </span>
         </div>
         <div className="mt-4 h-3 rounded-full bg-slate-100">
           <div
             className="h-full rounded-full bg-primary"
-            style={{ width: `${learnedPercent}%` }}
+            style={{ width: `${studiedPercent}%` }}
           />
         </div>
+        <p className="mt-3 text-sm text-slate-500">
+          Закреплено: <strong>{statistics?.learnedQuestions ?? 0}</strong>.
+          Вопрос закрепляется после 5 правильных ответов подряд.
+        </p>
         <div className="mt-5 grid grid-cols-3 gap-2 text-center">
           <div>
             <strong className="block text-xl">
