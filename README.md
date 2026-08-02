@@ -1,1 +1,1 @@
-# YandexMusic
+# pdd-trainer
