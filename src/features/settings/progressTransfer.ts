@@ -21,24 +21,68 @@ const examAnswerSchema = z.object({
   selectedAnswerId: z.number().int().nullable(),
   correctAnswerId: z.number().int(),
   isCorrect: z.boolean(),
+  blockNumber: z.number().int().min(1).max(4),
 });
 
-const examAttemptSchema = z.object({
+const legacyExamAnswerSchema = examAnswerSchema.omit({ blockNumber: true });
+
+function legacyBlockNumber(questionId: string): number {
+  const questionNumber = Number(questionId.match(/(\d{2})$/)?.[1]);
+  return Number.isInteger(questionNumber) && questionNumber >= 1
+    ? Math.min(4, Math.ceil(questionNumber / 5))
+    : 1;
+}
+
+const currentExamAttemptSchema = z.object({
   id: z.number().int().positive().optional(),
   startedAt: z.string(),
   finishedAt: z.string(),
   durationSeconds: z.number().int().nonnegative(),
-  correctAnswers: z.number().int().nonnegative(),
-  wrongAnswers: z.number().int().nonnegative(),
+  mainAnswers: z.array(examAnswerSchema),
+  additionalAnswers: z.array(examAnswerSchema),
+  mainWrongAnswers: z.number().int().nonnegative(),
+  additionalWrongAnswers: z.number().int().nonnegative(),
   passed: z.boolean(),
-  answers: z.array(examAnswerSchema),
+  failureReason: z.string().optional(),
 });
+
+const legacyExamAttemptSchema = z
+  .object({
+    id: z.number().int().positive().optional(),
+    startedAt: z.string(),
+    finishedAt: z.string(),
+    durationSeconds: z.number().int().nonnegative(),
+    correctAnswers: z.number().int().nonnegative(),
+    wrongAnswers: z.number().int().nonnegative(),
+    passed: z.boolean(),
+    answers: z.array(legacyExamAnswerSchema),
+  })
+  .transform((attempt) => ({
+    id: attempt.id,
+    startedAt: attempt.startedAt,
+    finishedAt: attempt.finishedAt,
+    durationSeconds: attempt.durationSeconds,
+    mainAnswers: attempt.answers.map((answer) => ({
+      ...answer,
+      blockNumber: legacyBlockNumber(answer.questionId),
+    })),
+    additionalAnswers: [],
+    mainWrongAnswers: attempt.wrongAnswers,
+    additionalWrongAnswers: 0,
+    passed: attempt.wrongAnswers === 0,
+    failureReason: attempt.wrongAnswers === 0 ? undefined : 'legacy-incomplete',
+  }));
+
+const examAttemptSchema = z.union([
+  currentExamAttemptSchema,
+  legacyExamAttemptSchema,
+]);
 
 const appStateSchema = z.object({ key: z.string().min(1), value: z.unknown() });
 
 export const progressExportSchema = z.object({
   format: z.literal('pdd-trainer-progress'),
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   exportedAt: z.string(),
   questionProgress: z.array(questionProgressSchema),
   examAttempts: z.array(examAttemptSchema),
@@ -55,7 +99,7 @@ export async function createProgressExport(): Promise<ProgressExport> {
   ]);
   return {
     format: 'pdd-trainer-progress',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     questionProgress,
     examAttempts,

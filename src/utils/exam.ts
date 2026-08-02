@@ -3,76 +3,142 @@ import type { Question } from '../types/question';
 
 export const EXAM_QUESTION_COUNT = 20;
 export const EXAM_DURATION_SECONDS = 20 * 60;
-export const EXAM_MAX_WRONG_ANSWERS = 2;
+export const ADDITIONAL_QUESTIONS_PER_BLOCK = 5;
+export const ADDITIONAL_SECONDS_PER_BLOCK = 5 * 60;
 
-export type ExamCalculation = {
-  answers: ExamAnswer[];
-  correctAnswers: number;
-  wrongAnswers: number;
-  passed: boolean;
-};
+export type MainExamResult =
+  | { status: 'passed'; wrongAnswers: [] }
+  | {
+      status: 'additional-required';
+      wrongAnswers: ExamAnswer[];
+      requiredBlocks: number[];
+      additionalQuestionsCount: 5 | 10;
+      additionalDurationSeconds: 300 | 600;
+    }
+  | {
+      status: 'failed';
+      reason: 'three-errors' | 'two-errors-in-one-block' | 'time-expired';
+      wrongAnswers: ExamAnswer[];
+    };
+
+export type AdditionalExamResult =
+  | { status: 'passed'; wrongAnswers: [] }
+  | {
+      status: 'failed';
+      reason: 'additional-error' | 'time-expired';
+      wrongAnswers: ExamAnswer[];
+    };
 
 export function selectExamQuestions(
   questions: Question[],
-  count = EXAM_QUESTION_COUNT,
   random: () => number = Math.random,
 ): Question[] {
-  const byTicket = new Map<number, Question[]>();
-  for (const question of questions) {
-    const group = byTicket.get(question.ticketNumber) ?? [];
-    group.push(question);
-    byTicket.set(question.ticketNumber, group);
+  const selected: Question[] = [];
+  for (const blockNumber of [1, 2, 3, 4]) {
+    const candidates = questions.filter(
+      (question) => question.blockNumber === blockNumber,
+    );
+    if (candidates.length < 5) {
+      throw new Error(
+        `Для тематического блока ${blockNumber} требуется не менее 5 вопросов`,
+      );
+    }
+    selected.push(...shuffle(candidates, random).slice(0, 5));
   }
-  if (byTicket.size < count) {
-    throw new Error(`Для экзамена требуется не менее ${count} разных билетов`);
-  }
-  return shuffle([...byTicket.entries()], random)
-    .slice(0, count)
-    .map(([, ticketQuestions]) => {
-      const question =
-        ticketQuestions[Math.floor(random() * ticketQuestions.length)];
-      if (!question) throw new Error('Не удалось выбрать вопрос для экзамена');
-      return question;
-    });
+  return selected;
 }
 
-export function calculateExamResult(
+export function buildExamAnswers(
   questions: Question[],
   selectedAnswers: Record<string, number>,
-): ExamCalculation {
-  const answers = questions.map((question) => {
+): ExamAnswer[] {
+  return questions.map((question) => {
     const selectedAnswerId = selectedAnswers[question.id] ?? null;
     return {
       questionId: question.id,
       selectedAnswerId,
       correctAnswerId: question.correctAnswerId,
       isCorrect: selectedAnswerId === question.correctAnswerId,
+      blockNumber: question.blockNumber,
     };
   });
-  const correctAnswers = answers.filter((answer) => answer.isCorrect).length;
-  const wrongAnswers = answers.length - correctAnswers;
+}
+
+export function analyzeMainExamResult(
+  answers: ExamAnswer[],
+  timeExpired = false,
+): MainExamResult {
+  const wrongAnswers = answers.filter((answer) => !answer.isCorrect);
+  if (wrongAnswers.length === 0) {
+    return { status: 'passed', wrongAnswers: [] };
+  }
+  if (wrongAnswers.length >= 3) {
+    return {
+      status: 'failed',
+      reason: timeExpired ? 'time-expired' : 'three-errors',
+      wrongAnswers,
+    };
+  }
+  const requiredBlocks = [
+    ...new Set(wrongAnswers.map((answer) => answer.blockNumber)),
+  ];
+  if (wrongAnswers.length === 2 && requiredBlocks.length === 1) {
+    return {
+      status: 'failed',
+      reason: 'two-errors-in-one-block',
+      wrongAnswers,
+    };
+  }
+  const twoBlocks = requiredBlocks.length === 2;
   return {
-    answers,
-    correctAnswers,
+    status: 'additional-required',
     wrongAnswers,
-    passed: wrongAnswers <= EXAM_MAX_WRONG_ANSWERS,
+    requiredBlocks,
+    additionalQuestionsCount: twoBlocks ? 10 : 5,
+    additionalDurationSeconds: twoBlocks ? 600 : 300,
   };
 }
 
-export type AdditionalQuestionsPlan = {
-  enabled: false;
-  questionsPerMistake: 5;
-  totalQuestions: number;
-};
+export function selectAdditionalQuestions(
+  questions: Question[],
+  mainQuestionIds: readonly string[],
+  requiredBlocks: readonly number[],
+  random: () => number = Math.random,
+): Question[] {
+  const excluded = new Set(mainQuestionIds);
+  const selected: Question[] = [];
+  for (const blockNumber of [...new Set(requiredBlocks)]) {
+    const candidates = questions.filter(
+      (question) =>
+        question.blockNumber === blockNumber && !excluded.has(question.id),
+    );
+    if (candidates.length < ADDITIONAL_QUESTIONS_PER_BLOCK) {
+      throw new Error(
+        `Недостаточно дополнительных вопросов для тематического блока ${blockNumber}: требуется 5, доступно ${candidates.length}`,
+      );
+    }
+    const blockQuestions = shuffle(candidates, random).slice(
+      0,
+      ADDITIONAL_QUESTIONS_PER_BLOCK,
+    );
+    for (const question of blockQuestions) excluded.add(question.id);
+    selected.push(...blockQuestions);
+  }
+  return shuffle(selected, random);
+}
 
-export function buildAdditionalQuestionsPlan(
-  wrongAnswers: number,
-): AdditionalQuestionsPlan {
-  return {
-    enabled: false,
-    questionsPerMistake: 5,
-    totalQuestions: Math.max(0, wrongAnswers) * 5,
-  };
+export function calculateAdditionalResult(
+  answers: ExamAnswer[],
+  timeExpired = false,
+): AdditionalExamResult {
+  const wrongAnswers = answers.filter((answer) => !answer.isCorrect);
+  return wrongAnswers.length === 0
+    ? { status: 'passed', wrongAnswers: [] }
+    : {
+        status: 'failed',
+        reason: timeExpired ? 'time-expired' : 'additional-error',
+        wrongAnswers,
+      };
 }
 
 export function formatExamDuration(seconds: number): string {
@@ -80,14 +146,13 @@ export function formatExamDuration(seconds: number): string {
   return `${String(Math.floor(safeSeconds / 60)).padStart(2, '0')}:${String(safeSeconds % 60).padStart(2, '0')}`;
 }
 
-function shuffle<T>(items: T[], random: () => number): T[] {
+function shuffle<T>(items: readonly T[], random: () => number): T[] {
   const result = [...items];
   for (let index = result.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(random() * (index + 1));
-    [result[index], result[swapIndex]] = [
-      result[swapIndex] as T,
-      result[index] as T,
-    ];
+    const current = result[index]!;
+    result[index] = result[swapIndex]!;
+    result[swapIndex] = current;
   }
   return result;
 }

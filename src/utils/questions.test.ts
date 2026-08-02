@@ -31,4 +31,19 @@ describe('полная база вопросов', () => {
       expect(existsSync(resolve('public', path.replace(/^\//, '')))).toBe(true);
     }
   });
+
+  it('не содержит одинаковые или потерявшие число варианты ответа', () => {
+    const result = loadQuestionDatabase();
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    for (const question of result.questions) {
+      const answers = question.answers.map((answer) => answer.text.trim());
+      expect(new Set(answers).size, question.id).toBe(answers.length);
+      for (const answer of answers) {
+        expect(answer, `${question.id}: ${answer}`).not.toMatch(
+          /^(?:[,.:;]|км\s*\/ч$|градусов$|миллиметров$|процентов$|секунд[уы]?$|секунду$|м$)/i,
+        );
+      }
+    }
+  });
 });

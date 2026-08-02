@@ -1,50 +1,144 @@
 import { describe, expect, it } from 'vitest';
+import type { ExamAnswer } from '../types/database';
+import type { Question } from '../types/question';
 import {
-  buildAdditionalQuestionsPlan,
-  calculateExamResult,
-  formatExamDuration,
+  analyzeMainExamResult,
+  buildExamAnswers,
+  calculateAdditionalResult,
+  selectAdditionalQuestions,
   selectExamQuestions,
 } from './exam';
 import { loadQuestionDatabase } from './questions';
 
-describe('экзаменационная логика', () => {
-  const database = loadQuestionDatabase();
-  if (!database.success) throw new Error(database.message);
-  const questions = database.questions;
+const database = loadQuestionDatabase();
+if (!database.success) throw new Error(database.message);
+const allQuestions = database.questions;
+const mainQuestions = selectExamQuestions(allQuestions, () => 0.42);
 
-  it('выбирает 20 вопросов из разных билетов', () => {
-    const selected = selectExamQuestions(questions, 20, () => 0.42);
-    expect(selected).toHaveLength(20);
+function answersWithErrors(errorIndexes: number[]): ExamAnswer[] {
+  const selected = Object.fromEntries(
+    mainQuestions.map((question) => [question.id, question.correctAnswerId]),
+  );
+  for (const index of errorIndexes) selected[mainQuestions[index]!.id] = -1;
+  return buildExamAnswers(mainQuestions, selected);
+}
+
+function correctAnswers(questions: Question[]): ExamAnswer[] {
+  return buildExamAnswers(
+    questions,
+    Object.fromEntries(
+      questions.map((question) => [question.id, question.correctAnswerId]),
+    ),
+  );
+}
+
+describe('действующие правила экзамена', () => {
+  it('выбирает четыре тематических блока по пять вопросов', () => {
+    expect(mainQuestions).toHaveLength(20);
     expect(
-      new Set(selected.map((question) => question.ticketNumber)).size,
-    ).toBe(20);
+      [1, 2, 3, 4].map(
+        (block) =>
+          mainQuestions.filter((item) => item.blockNumber === block).length,
+      ),
+    ).toEqual([5, 5, 5, 5]);
   });
 
-  it('считает экзамен сданным при двух ошибках', () => {
-    const selected = questions.slice(0, 20);
-    const answers = Object.fromEntries(
-      selected.map((question) => [question.id, question.correctAnswerId]),
-    );
-    answers[selected[0]!.id] = -1;
-    answers[selected[1]!.id] = -1;
-    const result = calculateExamResult(selected, answers);
-    expect(result.correctAnswers).toBe(18);
-    expect(result.wrongAnswers).toBe(2);
-    expect(result.passed).toBe(true);
-  });
-
-  it('считает пропущенные вопросы ошибками', () => {
-    const result = calculateExamResult(questions.slice(0, 20), {});
-    expect(result.wrongAnswers).toBe(20);
-    expect(result.passed).toBe(false);
-  });
-
-  it('готовит отдельный, пока выключенный план дополнительных вопросов', () => {
-    expect(buildAdditionalQuestionsPlan(2)).toEqual({
-      enabled: false,
-      questionsPerMistake: 5,
-      totalQuestions: 10,
+  it('20 правильных ответов — экзамен сдан', () => {
+    expect(analyzeMainExamResult(answersWithErrors([]))).toEqual({
+      status: 'passed',
+      wrongAnswers: [],
     });
-    expect(formatExamDuration(1199)).toBe('19:59');
+  });
+
+  it('одна ошибка назначает пять дополнительных вопросов', () => {
+    const result = analyzeMainExamResult(answersWithErrors([0]));
+    expect(result.status).toBe('additional-required');
+    if (result.status === 'additional-required') {
+      expect(result.additionalQuestionsCount).toBe(5);
+      expect(result.additionalDurationSeconds).toBe(300);
+      expect(result.requiredBlocks).toEqual([1]);
+    }
+  });
+
+  it('одна ошибка и пять правильных дополнительных ответов — сдан', () => {
+    const additional = selectAdditionalQuestions(
+      allQuestions,
+      mainQuestions.map((item) => item.id),
+      [1],
+      () => 0.25,
+    );
+    expect(calculateAdditionalResult(correctAnswers(additional)).status).toBe(
+      'passed',
+    );
+  });
+
+  it('любая ошибка в дополнительной части — не сдан', () => {
+    const answers = correctAnswers(mainQuestions.slice(0, 5));
+    answers[0] = { ...answers[0]!, selectedAnswerId: -1, isCorrect: false };
+    expect(calculateAdditionalResult(answers)).toMatchObject({
+      status: 'failed',
+      reason: 'additional-error',
+    });
+  });
+
+  it('две ошибки в разных блоках назначают десять вопросов', () => {
+    const result = analyzeMainExamResult(answersWithErrors([0, 5]));
+    expect(result.status).toBe('additional-required');
+    if (result.status === 'additional-required') {
+      expect(result.requiredBlocks).toEqual([1, 2]);
+      expect(result.additionalQuestionsCount).toBe(10);
+      expect(result.additionalDurationSeconds).toBe(600);
+    }
+  });
+
+  it('две ошибки в одном блоке — не сдан', () => {
+    expect(analyzeMainExamResult(answersWithErrors([0, 1]))).toMatchObject({
+      status: 'failed',
+      reason: 'two-errors-in-one-block',
+    });
+  });
+
+  it('три ошибки — не сдан', () => {
+    expect(analyzeMainExamResult(answersWithErrors([0, 5, 10]))).toMatchObject({
+      status: 'failed',
+      reason: 'three-errors',
+    });
+  });
+
+  it('тайм-аут с одним пропущенным вопросом назначает допблок', () => {
+    const answers = answersWithErrors([]);
+    answers[0] = { ...answers[0]!, selectedAnswerId: null, isCorrect: false };
+    expect(analyzeMainExamResult(answers, true).status).toBe(
+      'additional-required',
+    );
+  });
+
+  it('тайм-аут с двумя пропусками одного блока — не сдан', () => {
+    const answers = answersWithErrors([]);
+    for (const index of [0, 1])
+      answers[index] = {
+        ...answers[index]!,
+        selectedAnswerId: null,
+        isCorrect: false,
+      };
+    expect(analyzeMainExamResult(answers, true)).toMatchObject({
+      status: 'failed',
+      reason: 'two-errors-in-one-block',
+    });
+  });
+
+  it('дополнительные вопросы не повторяют основную часть и не дублируются', () => {
+    const additional = selectAdditionalQuestions(
+      allQuestions,
+      mainQuestions.map((item) => item.id),
+      [1, 2],
+      () => 0.75,
+    );
+    const ids = additional.map((item) => item.id);
+    expect(ids).toHaveLength(10);
+    expect(new Set(ids).size).toBe(10);
+    expect(ids.some((id) => mainQuestions.some((item) => item.id === id))).toBe(
+      false,
+    );
   });
 });

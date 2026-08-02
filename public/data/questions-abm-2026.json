@@ -598,22 +598,22 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "60 км/ч",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "30 км/ч",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "50 км/ч",
           "isCorrect": false
         },
         {
           "id": 4,
-          "text": "км/ч",
+          "text": "20 км/ч",
           "isCorrect": true
         }
       ],
@@ -1394,22 +1394,22 @@
       "answers": [
         {
           "id": 1,
-          "text": ",6 мм",
+          "text": "1,6 мм",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": ",8 мм",
+          "text": "0,8 мм",
           "isCorrect": true
         },
         {
           "id": 3,
-          "text": ",0 мм",
+          "text": "2,0 мм",
           "isCorrect": false
         },
         {
           "id": 4,
-          "text": ",0 мм",
+          "text": "1,0 мм",
           "isCorrect": false
         }
       ],
@@ -3232,27 +3232,27 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "60 км/ч",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "70 км/ч",
           "isCorrect": true
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "90 км/ч",
           "isCorrect": false
         },
         {
           "id": 4,
-          "text": "км/ч",
+          "text": "50 км/ч",
           "isCorrect": false
         },
         {
           "id": 5,
-          "text": "км/ч",
+          "text": "80 км/ч",
           "isCorrect": false
         }
       ],
@@ -3538,17 +3538,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "градусов",
+          "text": "20 градусов",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "градусов",
+          "text": "25 градусов",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "градусов",
+          "text": "10 градусов",
           "isCorrect": true
         }
       ],
@@ -3949,17 +3949,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "110 км/ч",
           "isCorrect": true
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "90 км/ч",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "70 км/ч",
           "isCorrect": false
         }
       ],
@@ -4227,22 +4227,22 @@
       "answers": [
         {
           "id": 1,
-          "text": "миллиметров",
+          "text": "100 миллиметров",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "миллиметров",
+          "text": "120 миллиметров",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "миллиметров",
+          "text": "130 миллиметров",
           "isCorrect": false
         },
         {
           "id": 4,
-          "text": "миллиметров",
+          "text": "140 миллиметров",
           "isCorrect": true
         }
       ],
@@ -4301,17 +4301,17 @@
       "answers": [
         {
           "id": 1,
-          "text": ",10 миллиграмма на один литр выдыхаемого воздуха",
+          "text": "0,10 миллиграмма на один литр выдыхаемого воздуха",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": ",25 миллиграмма на один литр выдыхаемого воздуха",
+          "text": "0,25 миллиграмма на один литр выдыхаемого воздуха",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": ",16 миллиграмма на один литр выдыхаемого воздуха",
+          "text": "0,16 миллиграмма на один литр выдыхаемого воздуха",
           "isCorrect": true
         }
       ],
@@ -7603,17 +7603,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "40 км/ч",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "20 км/ч",
           "isCorrect": true
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "10 км/ч",
           "isCorrect": false
         }
       ],
@@ -8762,22 +8762,22 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "90 км/ч",
           "isCorrect": true
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "110 км/ч",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "60 км/ч",
           "isCorrect": false
         },
         {
           "id": 4,
-          "text": "км/ч",
+          "text": "70 км/ч",
           "isCorrect": false
         }
       ],
@@ -10842,17 +10842,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "90 км/ч",
           "isCorrect": true
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "110 км/ч",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "60 км/ч",
           "isCorrect": false
         }
       ],
@@ -15230,17 +15230,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "процентов",
+          "text": "75 процентов",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "процентов",
+          "text": "70 процентов",
           "isCorrect": true
         },
         {
           "id": 3,
-          "text": "процентов",
+          "text": "60 процентов",
           "isCorrect": false
         }
       ],
@@ -16355,17 +16355,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "90 км/ч",
           "isCorrect": true
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "60 км/ч",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "70 км/ч",
           "isCorrect": false
         }
       ],
@@ -18079,17 +18079,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "секунды",
+          "text": "2 секунды",
           "isCorrect": true
         },
         {
           "id": 2,
-          "text": "секунду",
+          "text": "1 секунду",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "секунды",
+          "text": "3 секунды",
           "isCorrect": false
         }
       ],
@@ -18625,22 +18625,22 @@
       "answers": [
         {
           "id": 1,
-          "text": "м",
+          "text": "10 м",
           "isCorrect": true
         },
         {
           "id": 2,
-          "text": "м",
+          "text": "5 м",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "м",
+          "text": "15 м",
           "isCorrect": false
         },
         {
           "id": 4,
-          "text": "м",
+          "text": "20 м",
           "isCorrect": false
         }
       ],
@@ -18860,17 +18860,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "60 км/ч",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "км /ч",
+          "text": "70 км/ч",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "80 км/ч",
           "isCorrect": true
         }
       ],
@@ -20105,22 +20105,22 @@
       "answers": [
         {
           "id": 1,
-          "text": ",6 мм",
+          "text": "1,6 мм",
           "isCorrect": true
         },
         {
           "id": 2,
-          "text": ",8 мм",
+          "text": "0,8 мм",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": ",0 мм",
+          "text": "1,0 мм",
           "isCorrect": false
         },
         {
           "id": 4,
-          "text": ",0 мм",
+          "text": "2,0 мм",
           "isCorrect": false
         }
       ],
@@ -23945,17 +23945,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "70 км/ч",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "60 км/ч",
           "isCorrect": true
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "90 км/ч",
           "isCorrect": false
         }
       ],
@@ -25975,17 +25975,17 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "70 км/ч",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "50 км/ч",
           "isCorrect": true
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "90 км/ч",
           "isCorrect": false
         }
       ],
@@ -26656,22 +26656,22 @@
       "answers": [
         {
           "id": 1,
-          "text": "км/ч",
+          "text": "70 км/ч",
           "isCorrect": false
         },
         {
           "id": 2,
-          "text": "км/ч",
+          "text": "110 км/ч",
           "isCorrect": false
         },
         {
           "id": 3,
-          "text": "км/ч",
+          "text": "90 км/ч",
           "isCorrect": true
         },
         {
           "id": 4,
-          "text": "км/ч",
+          "text": "50 км/ч",
           "isCorrect": false
         }
       ],

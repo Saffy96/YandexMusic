@@ -42,9 +42,18 @@ function ExamContent({ questions }: { questions: Question[] }) {
           </p>
           <h1 className="mt-2 text-3xl font-black">20 вопросов · 20 минут</h1>
           <ul className="mt-5 space-y-3 text-slate-600">
-            <li>• Вопросы выбираются из разных билетов.</li>
+            <li>
+              • Основная часть: четыре тематических блока по пять вопросов.
+            </li>
             <li>• До завершения правильные ответы и пояснения скрыты.</li>
-            <li>• Экзамен сдан, если допущено не более двух ошибок.</li>
+            <li>
+              • За ошибку назначается пять дополнительных вопросов по той же
+              теме.
+            </li>
+            <li>
+              • Две ошибки в одном блоке, три ошибки или ошибка в дополнительной
+              части означают несдачу.
+            </li>
           </ul>
           {exam.error && (
             <p className="mt-4 rounded-xl bg-red-50 p-3 text-red-700">
@@ -82,7 +91,7 @@ function ExamContent({ questions }: { questions: Question[] }) {
                         : 'font-black text-red-600'
                     }
                   >
-                    {attempt.correctAnswers}/20
+                    {20 - attempt.mainWrongAnswers}/20
                   </span>
                 </Link>
               ))}
@@ -100,21 +109,38 @@ function ExamContent({ questions }: { questions: Question[] }) {
         Не удалось загрузить вопрос экзамена
       </div>
     );
-  const answeredCount = Object.keys(exam.session.answers).length;
+  const answeredCount = Object.keys(exam.currentAnswers).length;
+  const totalQuestions = exam.examQuestions.length;
+  const additional = exam.session.stage === 'additional';
+  const mainWrongAnswers = exam.session.mainQuestionIds.reduce((total, id) => {
+    const answerId = exam.session?.mainAnswers[id];
+    if (answerId === undefined) return total;
+    const question = questions.find((item) => item.id === id);
+    return total + Number(question?.correctAnswerId !== answerId);
+  }, 0);
   return (
     <section>
       <div className="sticky top-0 z-10 -mx-4 mb-4 border-b border-slate-200 bg-canvas/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase text-slate-500">
-              Экзамен
+              {additional ? 'Дополнительный блок' : 'Основная часть'}
             </p>
-            <p className="font-black">{answeredCount} из 20 отвечено</p>
+            <p className="font-black">
+              {answeredCount} из {totalQuestions} отвечено
+            </p>
           </div>
           <ExamTimer seconds={exam.remainingSeconds} />
         </div>
       </div>
-      <ProgressBar current={answeredCount} total={20} />
+      {additional && (
+        <div className="mb-4 rounded-2xl border border-orange-200 bg-orange-50 p-4 font-bold text-orange-900">
+          {totalQuestions === 5
+            ? 'Допущена ошибка. Вам назначено 5 дополнительных вопросов'
+            : 'Вам назначено 10 дополнительных вопросов по двум темам'}
+        </div>
+      )}
+      <ProgressBar current={answeredCount} total={totalQuestions} />
       <div className="mt-4 grid grid-cols-10 gap-1.5">
         {exam.examQuestions.map((question, index) => (
           <button
@@ -122,7 +148,7 @@ function ExamContent({ questions }: { questions: Question[] }) {
             type="button"
             onClick={() => void exam.goTo(index)}
             aria-label={`Вопрос ${index + 1}`}
-            className={`min-h-10 rounded-lg text-sm font-black ${index === exam.session?.currentPosition ? 'bg-primary text-white' : exam.session?.answers[question.id] !== undefined ? 'bg-blue-100 text-primary' : 'bg-white text-slate-500'}`}
+            className={`min-h-10 rounded-lg text-sm font-black ${index === exam.session?.currentPosition ? 'bg-primary text-white' : exam.currentAnswers[question.id] !== undefined ? 'bg-blue-100 text-primary' : 'bg-white text-slate-500'}`}
           >
             {index + 1}
           </button>
@@ -130,10 +156,10 @@ function ExamContent({ questions }: { questions: Question[] }) {
       </div>
       <QuestionCard
         question={current}
-        selectedAnswerId={exam.session.answers[current.id] ?? null}
+        selectedAnswerId={exam.currentAnswers[current.id] ?? null}
         onAnswer={(answerId) => void exam.answer(answerId)}
         revealResult={false}
-        lockAfterAnswer={false}
+        lockAfterAnswer
         isFavorite={favorite.isFavorite}
         onToggleFavorite={() => void favorite.toggleFavorite()}
       />
@@ -148,7 +174,7 @@ function ExamContent({ questions }: { questions: Question[] }) {
         </button>
         <button
           type="button"
-          disabled={exam.session.currentPosition === 19}
+          disabled={exam.session.currentPosition === totalQuestions - 1}
           onClick={() => void exam.goTo(exam.session!.currentPosition + 1)}
           className="btn-primary disabled:opacity-40"
         >
@@ -170,7 +196,7 @@ function ExamContent({ questions }: { questions: Question[] }) {
       <ConfirmDialog
         open={confirmOpen}
         title="Завершить экзамен?"
-        message={`Без ответа останется ${20 - answeredCount} вопросов. Они будут засчитаны как ошибки.`}
+        message={`Без ответа останется ${totalQuestions - answeredCount} вопросов. Они будут засчитаны как ошибки.${!additional && mainWrongAnswers < 2 ? ' При одной или двух ошибках могут быть назначены дополнительные вопросы.' : ''}`}
         confirmLabel="Завершить"
         cancelLabel="Продолжить экзамен"
         onCancel={() => setConfirmOpen(false)}

@@ -12,11 +12,17 @@ export type QuestionProgress = {
   lastWrongAt?: string;
 };
 
+export type ExamStage = 'main' | 'additional' | 'completed';
+
+export type ExamStatus =
+  'in-progress' | 'additional-required' | 'passed' | 'failed';
+
 export type ExamAnswer = {
   questionId: string;
   selectedAnswerId: number | null;
   correctAnswerId: number;
   isCorrect: boolean;
+  blockNumber: number;
 };
 
 export type ExamAttempt = {
@@ -24,10 +30,12 @@ export type ExamAttempt = {
   startedAt: string;
   finishedAt: string;
   durationSeconds: number;
-  correctAnswers: number;
-  wrongAnswers: number;
+  mainAnswers: ExamAnswer[];
+  additionalAnswers: ExamAnswer[];
+  mainWrongAnswers: number;
+  additionalWrongAnswers: number;
   passed: boolean;
-  answers: ExamAnswer[];
+  failureReason?: string;
 };
 
 export type AppState = {
@@ -46,10 +54,15 @@ export type ActiveTicketSession = {
 
 export type ActiveExamSession = {
   mode: 'exam';
+  stage: Exclude<ExamStage, 'completed'>;
+  status: Extract<ExamStatus, 'in-progress' | 'additional-required'>;
   startedAt: string;
+  stageStartedAt: string;
   expiresAt: string;
-  questionIds: string[];
-  answers: Record<string, number>;
+  mainQuestionIds: string[];
+  additionalQuestionIds: string[];
+  mainAnswers: Record<string, number>;
+  additionalAnswers: Record<string, number>;
   currentPosition: number;
   remainingSeconds: number;
   updatedAt: string;

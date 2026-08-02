@@ -3,7 +3,7 @@ import { parseProgressExport } from './progressTransfer';
 
 const validExport = {
   format: 'pdd-trainer-progress',
-  version: 1,
+  version: 2,
   exportedAt: '2026-08-02T10:00:00.000Z',
   questionProgress: [],
   examAttempts: [],
@@ -23,7 +23,7 @@ describe('parseProgressExport', () => {
 
   it('отклоняет неизвестный формат', () => {
     expect(() =>
-      parseProgressExport(JSON.stringify({ ...validExport, version: 2 })),
+      parseProgressExport(JSON.stringify({ ...validExport, version: 3 })),
     ).toThrow('Неверный формат');
   });
 });

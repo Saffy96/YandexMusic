@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ProgressBar } from '../../components/ProgressBar/ProgressBar';
 import { QuestionCard } from '../../components/QuestionCard/QuestionCard';
+import { QuestionNextButton } from '../../components/QuestionNextButton/QuestionNextButton';
 import {
   getFavoriteProgress,
   getMistakeProgress,
@@ -70,6 +71,9 @@ function PracticeContent({
     session.saving,
     () => void session.next(),
   );
+  useEffect(() => {
+    if (!session.loading) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [session.loading, session.position]);
   if (session.loading)
     return (
       <div className="card animate-pulse text-center">
@@ -97,7 +101,7 @@ function PracticeContent({
   }
   if (!session.currentQuestion) return null;
   return (
-    <section>
+    <section className={session.selectedAnswerId !== null ? 'pb-20' : ''}>
       <ProgressBar current={session.position} total={questions.length} />
       <QuestionCard
         question={session.currentQuestion}
@@ -112,16 +116,17 @@ function PracticeContent({
         </p>
       )}
       {session.selectedAnswerId !== null && (
-        <button
-          type="button"
+        <QuestionNextButton
           disabled={session.saving}
           onClick={() => void session.next()}
-          className="btn-primary mt-5 w-full disabled:opacity-60"
-        >
-          {session.position === questions.length - 1
-            ? 'Завершить'
-            : 'Следующий вопрос'}
-        </button>
+          label={
+            session.saving
+              ? 'Сохраняем…'
+              : session.position === questions.length - 1
+                ? 'Завершить'
+                : 'Следующий вопрос'
+          }
+        />
       )}
     </section>
   );

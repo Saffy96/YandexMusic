@@ -57,14 +57,12 @@ export async function getAppStatistics(
     favorites: progress.filter((item) => item.isFavorite).length,
     passedExams: attempts.filter((attempt) => attempt.passed).length,
     failedExams: attempts.filter((attempt) => !attempt.passed).length,
-    averageExamResult: average(
-      attempts.map((attempt) => attempt.correctAnswers),
-    ),
+    averageExamResult: average(attempts.map(mainCorrectAnswers)),
     averageExamSeconds: average(
       attempts.map((attempt) => attempt.durationSeconds),
     ),
     bestExamResult: attempts.length
-      ? Math.max(...attempts.map((attempt) => attempt.correctAnswers))
+      ? Math.max(...attempts.map(mainCorrectAnswers))
       : 0,
     activity: buildActivity(
       activityStates.flatMap((state) =>
@@ -169,7 +167,11 @@ export function calculateExamSummary(attempts: ExamAttempt[]) {
   return {
     passed: attempts.filter((attempt) => attempt.passed).length,
     failed: attempts.filter((attempt) => !attempt.passed).length,
-    averageResult: average(attempts.map((attempt) => attempt.correctAnswers)),
+    averageResult: average(attempts.map(mainCorrectAnswers)),
     averageSeconds: average(attempts.map((attempt) => attempt.durationSeconds)),
   };
+}
+
+function mainCorrectAnswers(attempt: ExamAttempt): number {
+  return Math.max(0, 20 - attempt.mainWrongAnswers);
 }

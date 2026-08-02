@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ProgressBar } from '../../components/ProgressBar/ProgressBar';
 import { QuestionCard } from '../../components/QuestionCard/QuestionCard';
+import { QuestionNextButton } from '../../components/QuestionNextButton/QuestionNextButton';
 import { useTicketSession } from '../../features/training/useTicketSession';
 import { useAutoAdvance } from '../../hooks/useAutoAdvance';
 import type { Question } from '../../types/question';
@@ -44,6 +46,9 @@ function TicketSession({
     session.saving,
     () => void session.next(),
   );
+  useEffect(() => {
+    if (!session.loading) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [session.loading, session.position]);
   if (session.loading) {
     return (
       <div className="card animate-pulse text-center text-slate-500">
@@ -79,7 +84,7 @@ function TicketSession({
   if (!session.currentQuestion)
     return <ErrorCard message="В билете отсутствуют вопросы" />;
   return (
-    <section>
+    <section className={session.selectedAnswerId !== null ? 'pb-20' : ''}>
       <div className="mb-3 flex items-center justify-between">
         <Link
           to="/tickets"
@@ -103,18 +108,17 @@ function TicketSession({
         </p>
       )}
       {session.selectedAnswerId !== null && (
-        <button
-          type="button"
+        <QuestionNextButton
           disabled={session.saving}
           onClick={() => void session.next()}
-          className="btn-primary mt-5 w-full disabled:opacity-60"
-        >
-          {session.saving
-            ? 'Сохраняем…'
-            : session.position === questions.length - 1
-              ? 'Показать результат'
-              : 'Следующий вопрос'}
-        </button>
+          label={
+            session.saving
+              ? 'Сохраняем…'
+              : session.position === questions.length - 1
+                ? 'Показать результат'
+                : 'Следующий вопрос'
+          }
+        />
       )}
     </section>
   );
