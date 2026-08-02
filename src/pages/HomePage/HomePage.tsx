@@ -1,0 +1,132 @@
+import { Link } from 'react-router-dom';
+import { useStatistics } from '../../hooks/useStatistics';
+import { loadQuestionDatabase } from '../../utils/questions';
+
+const modes = [
+  {
+    to: '/tickets',
+    title: 'Билеты',
+    text: '40 билетов категории ABM',
+    color: 'bg-blue-600',
+  },
+  {
+    to: '/training',
+    title: 'Обучение',
+    text: 'Выберите режим подготовки',
+    color: 'bg-violet-600',
+  },
+  {
+    to: '/exam',
+    title: 'Экзамен',
+    text: '20 вопросов за 20 минут',
+    color: 'bg-orange-500',
+  },
+  {
+    to: '/mistakes',
+    title: 'Ошибки',
+    text: 'Закрепите сложные вопросы',
+    color: 'bg-red-500',
+  },
+  {
+    to: '/favorites',
+    title: 'Избранное',
+    text: 'Ваши сохранённые вопросы',
+    color: 'bg-amber-500',
+  },
+  {
+    to: '/statistics',
+    title: 'Статистика',
+    text: 'Динамика подготовки',
+    color: 'bg-emerald-600',
+  },
+];
+
+export function HomePage() {
+  const database = loadQuestionDatabase();
+  if (!database.success)
+    return <div className="card text-red-700">{database.message}</div>;
+  return <HomeContent questions={database.questions} />;
+}
+
+function HomeContent({
+  questions,
+}: {
+  questions: Extract<
+    ReturnType<typeof loadQuestionDatabase>,
+    { success: true }
+  >['questions'];
+}) {
+  const { statistics } = useStatistics(questions);
+  const learnedPercent = statistics
+    ? Math.round((statistics.learnedQuestions / 800) * 100)
+    : 0;
+  return (
+    <section>
+      <p className="text-sm font-bold uppercase tracking-widest text-primary">
+        Категория ABM
+      </p>
+      <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
+        Готовьтесь уверенно
+      </h1>
+      <p className="mt-3 max-w-xl text-lg leading-relaxed text-slate-600">
+        Все 40 билетов, экзамен и умное повторение ошибок работают без аккаунта.
+      </p>
+      <div className="card mt-6">
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="text-sm font-bold text-slate-500">Изучено вопросов</p>
+            <strong className="text-3xl">
+              {statistics?.learnedQuestions ?? 0} из 800
+            </strong>
+          </div>
+          <span className="text-xl font-black text-primary">
+            {learnedPercent}%
+          </span>
+        </div>
+        <div className="mt-4 h-3 rounded-full bg-slate-100">
+          <div
+            className="h-full rounded-full bg-primary"
+            style={{ width: `${learnedPercent}%` }}
+          />
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <strong className="block text-xl">
+              {statistics?.currentMistakes ?? 0}
+            </strong>
+            <span className="text-xs text-slate-500">Ошибок</span>
+          </div>
+          <div>
+            <strong className="block text-xl">
+              {statistics?.favorites ?? 0}
+            </strong>
+            <span className="text-xs text-slate-500">Избранных</span>
+          </div>
+          <div>
+            <strong className="block text-xl">
+              {statistics?.passedExams ?? 0}
+            </strong>
+            <span className="text-xs text-slate-500">Экзаменов</span>
+          </div>
+        </div>
+      </div>
+      <div className="mt-7 grid gap-4 sm:grid-cols-3">
+        {modes.map((mode) => (
+          <Link
+            key={mode.to}
+            to={mode.to}
+            className="card group min-h-40 transition hover:-translate-y-1"
+          >
+            <span
+              className={`grid size-11 place-items-center rounded-2xl text-xl text-white ${mode.color}`}
+            >
+              →
+            </span>
+            <h2 className="mt-4 text-xl font-extrabold">{mode.title}</h2>
+            <p className="mt-1 text-slate-500">{mode.text}</p>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,181 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { ExamTimer } from '../../components/ExamTimer/ExamTimer';
+import { ProgressBar } from '../../components/ProgressBar/ProgressBar';
+import { QuestionCard } from '../../components/QuestionCard/QuestionCard';
+import { getRecentExamAttempts } from '../../features/exam/examService';
+import { useExam } from '../../hooks/useExam';
+import { useFavorite } from '../../hooks/useFavorite';
+import type { ExamAttempt } from '../../types/database';
+import type { Question } from '../../types/question';
+import { loadQuestionDatabase } from '../../utils/questions';
+
+export function ExamPage() {
+  const database = loadQuestionDatabase();
+  if (!database.success)
+    return <div className="card text-red-700">{database.message}</div>;
+  return <ExamContent questions={database.questions} />;
+}
+
+function ExamContent({ questions }: { questions: Question[] }) {
+  const exam = useExam(questions);
+  const favorite = useFavorite(exam.currentQuestion?.id);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [history, setHistory] = useState<ExamAttempt[]>([]);
+  useEffect(() => {
+    if (!exam.session) void getRecentExamAttempts().then(setHistory);
+  }, [exam.session]);
+
+  if (exam.loading)
+    return (
+      <div className="card animate-pulse text-center text-slate-500">
+        Проверяем сохранённый экзамен…
+      </div>
+    );
+  if (!exam.session) {
+    return (
+      <section>
+        <div className="card">
+          <p className="text-sm font-bold uppercase tracking-widest text-orange-600">
+            Режим экзамена
+          </p>
+          <h1 className="mt-2 text-3xl font-black">20 вопросов · 20 минут</h1>
+          <ul className="mt-5 space-y-3 text-slate-600">
+            <li>• Вопросы выбираются из разных билетов.</li>
+            <li>• До завершения правильные ответы и пояснения скрыты.</li>
+            <li>• Экзамен сдан, если допущено не более двух ошибок.</li>
+          </ul>
+          {exam.error && (
+            <p className="mt-4 rounded-xl bg-red-50 p-3 text-red-700">
+              {exam.error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => void exam.start()}
+            className="btn-primary mt-6 w-full"
+          >
+            Начать экзамен
+          </button>
+        </div>
+        {history.length > 0 && (
+          <div className="mt-7">
+            <h2 className="text-xl font-black">Последние попытки</h2>
+            <div className="mt-3 space-y-3">
+              {history.map((attempt) => (
+                <Link
+                  key={attempt.id}
+                  to={`/exam/result/${attempt.id}`}
+                  className="card flex items-center justify-between py-4"
+                >
+                  <div>
+                    <strong>{attempt.passed ? 'Сдан' : 'Не сдан'}</strong>
+                    <p className="text-sm text-slate-500">
+                      {new Date(attempt.finishedAt).toLocaleString('ru-RU')}
+                    </p>
+                  </div>
+                  <span
+                    className={
+                      attempt.passed
+                        ? 'font-black text-emerald-600'
+                        : 'font-black text-red-600'
+                    }
+                  >
+                    {attempt.correctAnswers}/20
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  const current = exam.currentQuestion;
+  if (!current)
+    return (
+      <div className="card text-red-700">
+        Не удалось загрузить вопрос экзамена
+      </div>
+    );
+  const answeredCount = Object.keys(exam.session.answers).length;
+  return (
+    <section>
+      <div className="sticky top-0 z-10 -mx-4 mb-4 border-b border-slate-200 bg-canvas/95 px-4 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase text-slate-500">
+              Экзамен
+            </p>
+            <p className="font-black">{answeredCount} из 20 отвечено</p>
+          </div>
+          <ExamTimer seconds={exam.remainingSeconds} />
+        </div>
+      </div>
+      <ProgressBar current={answeredCount} total={20} />
+      <div className="mt-4 grid grid-cols-10 gap-1.5">
+        {exam.examQuestions.map((question, index) => (
+          <button
+            key={question.id}
+            type="button"
+            onClick={() => void exam.goTo(index)}
+            aria-label={`Вопрос ${index + 1}`}
+            className={`min-h-10 rounded-lg text-sm font-black ${index === exam.session?.currentPosition ? 'bg-primary text-white' : exam.session?.answers[question.id] !== undefined ? 'bg-blue-100 text-primary' : 'bg-white text-slate-500'}`}
+          >
+            {index + 1}
+          </button>
+        ))}
+      </div>
+      <QuestionCard
+        question={current}
+        selectedAnswerId={exam.session.answers[current.id] ?? null}
+        onAnswer={(answerId) => void exam.answer(answerId)}
+        revealResult={false}
+        lockAfterAnswer={false}
+        isFavorite={favorite.isFavorite}
+        onToggleFavorite={() => void favorite.toggleFavorite()}
+      />
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          disabled={exam.session.currentPosition === 0}
+          onClick={() => void exam.goTo(exam.session!.currentPosition - 1)}
+          className="min-h-12 rounded-2xl border-2 border-slate-200 font-bold disabled:opacity-40"
+        >
+          Назад
+        </button>
+        <button
+          type="button"
+          disabled={exam.session.currentPosition === 19}
+          onClick={() => void exam.goTo(exam.session!.currentPosition + 1)}
+          className="btn-primary disabled:opacity-40"
+        >
+          Далее
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => setConfirmOpen(true)}
+        className="mt-4 min-h-12 w-full rounded-2xl text-sm font-bold text-red-600"
+      >
+        Завершить досрочно
+      </button>
+      {exam.error && (
+        <p className="mt-3 rounded-xl bg-red-50 p-3 text-red-700">
+          {exam.error}
+        </p>
+      )}
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Завершить экзамен?"
+        message={`Без ответа останется ${20 - answeredCount} вопросов. Они будут засчитаны как ошибки.`}
+        confirmLabel="Завершить"
+        cancelLabel="Продолжить экзамен"
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void exam.finish()}
+      />
+    </section>
+  );
+}
