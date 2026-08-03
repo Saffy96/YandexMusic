@@ -145,3 +145,143 @@ describe('действующие правила экзамена', () => {
     );
   });
 });
+
+describe('выбор цельных экзаменационных блоков', () => {
+  it('собирает четыре упорядоченные пятёрки из независимо выбранных билетов', () => {
+    const selected = selectExamQuestions(allQuestions, () => 0.42);
+
+    expect(selected).toHaveLength(20);
+    for (const blockNumber of [1, 2, 3, 4]) {
+      const block = selected.filter(
+        (question) => question.blockNumber === blockNumber,
+      );
+      const expectedStart = (blockNumber - 1) * 5 + 1;
+      expect(block).toHaveLength(5);
+      expect(new Set(block.map((question) => question.ticketNumber)).size).toBe(
+        1,
+      );
+      expect(block.map((question) => question.questionNumber)).toEqual([
+        expectedStart,
+        expectedStart + 1,
+        expectedStart + 2,
+        expectedStart + 3,
+        expectedStart + 4,
+      ]);
+    }
+  });
+
+  it('допускает один билет в разных блоках без повторения вопросов', () => {
+    const selected = selectExamQuestions(allQuestions, () => 0);
+
+    expect(new Set(selected.map((question) => question.ticketNumber))).toEqual(
+      new Set([1]),
+    );
+    expect(new Set(selected.map((question) => question.id)).size).toBe(20);
+  });
+
+  it('не мутирует исходный массив и воспроизводит результат с тестовым random', () => {
+    const input = [...allQuestions].reverse();
+    const originalOrder = input.map((question) => question.id);
+
+    const first = selectExamQuestions(input, () => 0.25);
+    const second = selectExamQuestions(input, () => 0.25);
+
+    expect(first.map((question) => question.id)).toEqual(
+      second.map((question) => question.id),
+    );
+    expect(input.map((question) => question.id)).toEqual(originalOrder);
+  });
+
+  it('сообщает о повреждённой или неполной пятёрке', () => {
+    const damaged = allQuestions.filter(
+      (question) =>
+        !(question.ticketNumber === 1 && question.questionNumber === 3),
+    );
+
+    expect(() => selectExamQuestions(damaged, () => 0)).toThrow(
+      /Повреждена база вопросов: билет 1, блок 1/,
+    );
+  });
+});
+
+describe('выбор цельных дополнительных блоков', () => {
+  it('для одной ошибки выбирает другую цельную пятёрку того же блока', () => {
+    const additional = selectAdditionalQuestions(
+      allQuestions,
+      mainQuestions.map((question) => question.id),
+      [mainQuestions[0]!],
+      () => 0.25,
+    );
+    const sourceTicket = mainQuestions[0]!.ticketNumber;
+
+    expect(additional.questions).toHaveLength(5);
+    expect(additional.selectionMode).toBe('block-fallback');
+    expect(
+      new Set(additional.questions.map((question) => question.ticketNumber))
+        .size,
+    ).toBe(1);
+    expect(additional.questions[0]!.ticketNumber).not.toBe(sourceTicket);
+    expect(
+      additional.questions.map((question) => question.blockNumber),
+    ).toEqual([1, 1, 1, 1, 1]);
+    expect(
+      additional.questions.map((question) => question.questionNumber),
+    ).toEqual([1, 2, 3, 4, 5]);
+    expect(
+      additional.questions.some((question) =>
+        mainQuestions.some((main) => main.id === question.id),
+      ),
+    ).toBe(false);
+  });
+
+  it('для двух ошибок выбирает две независимые цельные пятёрки без повторов', () => {
+    const additional = selectAdditionalQuestions(
+      allQuestions,
+      mainQuestions.map((question) => question.id),
+      [mainQuestions[0]!, mainQuestions[5]!],
+      () => 0,
+    );
+    const firstBlock = additional.questions.slice(0, 5);
+    const secondBlock = additional.questions.slice(5, 10);
+
+    expect(additional.questions).toHaveLength(10);
+    expect(
+      new Set(additional.questions.map((question) => question.id)).size,
+    ).toBe(10);
+    expect(
+      new Set(firstBlock.map((question) => question.ticketNumber)).size,
+    ).toBe(1);
+    expect(
+      new Set(secondBlock.map((question) => question.ticketNumber)).size,
+    ).toBe(1);
+    expect(firstBlock.map((question) => question.questionNumber)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+    expect(secondBlock.map((question) => question.questionNumber)).toEqual([
+      6, 7, 8, 9, 10,
+    ]);
+    expect(firstBlock[0]!.ticketNumber).not.toBe(secondBlock[0]!.ticketNumber);
+  });
+
+  it('сообщает об отсутствии полного альтернативного блока', () => {
+    const mainBlock = mainQuestions.filter(
+      (question) => question.blockNumber === 1,
+    );
+    const incompleteAlternative = allQuestions
+      .filter(
+        (question) =>
+          question.ticketNumber !== mainBlock[0]!.ticketNumber &&
+          question.blockNumber === 1,
+      )
+      .slice(0, 4);
+
+    expect(() =>
+      selectAdditionalQuestions(
+        [...mainBlock, ...incompleteAlternative],
+        mainBlock.map((question) => question.id),
+        [mainBlock[0]!],
+        () => 0,
+      ),
+    ).toThrow(/Нет полного альтернативного блока 1/);
+  });
+});

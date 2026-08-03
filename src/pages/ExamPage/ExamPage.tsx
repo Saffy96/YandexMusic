@@ -160,10 +160,10 @@ function ExamContent({ questions }: { questions: Question[] }) {
       </div>
       <QuestionCard
         question={current}
-        selectedAnswerId={exam.currentAnswers[current.id] ?? null}
-        onAnswer={(answerId) => void exam.answer(answerId)}
+        selectedAnswerId={exam.selectedAnswerId}
+        onAnswer={exam.answer}
         revealResult={false}
-        lockAfterAnswer
+        lockAfterAnswer={exam.currentAnswerConfirmed}
         isFavorite={favorite.isFavorite}
         onToggleFavorite={() => void favorite.toggleFavorite()}
       />
@@ -178,11 +178,16 @@ function ExamContent({ questions }: { questions: Question[] }) {
         </button>
         <button
           type="button"
-          disabled={exam.session.currentPosition === totalQuestions - 1}
-          onClick={() => void exam.goTo(exam.session!.currentPosition + 1)}
+          disabled={
+            exam.session.currentPosition === totalQuestions - 1 &&
+            (exam.currentAnswerConfirmed || !exam.hasPendingAnswer)
+          }
+          onClick={() => void exam.next()}
           className="btn-primary disabled:opacity-40"
         >
-          Далее
+          {exam.session.currentPosition === totalQuestions - 1
+            ? 'Принять ответ'
+            : 'Далее'}
         </button>
       </div>
       <button

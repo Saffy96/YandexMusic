@@ -6,6 +6,23 @@ export const EXAM_DURATION_SECONDS = 20 * 60;
 export const ADDITIONAL_QUESTIONS_PER_BLOCK = 5;
 export const ADDITIONAL_SECONDS_PER_BLOCK = 5 * 60;
 
+type ExamBlockNumber = 1 | 2 | 3 | 4;
+
+type SelectedExamBlock = {
+  blockNumber: ExamBlockNumber;
+  sourceTicketNumber: number;
+  questions: Question[];
+};
+
+const EXAM_BLOCK_NUMBERS: readonly ExamBlockNumber[] = [1, 2, 3, 4];
+const TICKET_NUMBERS = Array.from({ length: 40 }, (_, index) => index + 1);
+const EXPECTED_QUESTION_NUMBERS: Record<ExamBlockNumber, readonly number[]> = {
+  1: [1, 2, 3, 4, 5],
+  2: [6, 7, 8, 9, 10],
+  3: [11, 12, 13, 14, 15],
+  4: [16, 17, 18, 19, 20],
+};
+
 export type MainExamResult =
   | { status: 'passed'; wrongAnswers: [] }
   | {
@@ -36,19 +53,20 @@ export function selectExamQuestions(
   questions: Question[],
   random: () => number = Math.random,
 ): Question[] {
-  const selected: Question[] = [];
-  for (const blockNumber of [1, 2, 3, 4]) {
-    const candidates = questions.filter(
-      (question) => question.blockNumber === blockNumber,
-    );
-    if (candidates.length < 5) {
-      throw new Error(
-        `Для тематического блока ${blockNumber} требуется не менее 5 вопросов`,
-      );
-    }
-    selected.push(...shuffle(candidates, random).slice(0, 5));
-  }
-  return selected;
+  const blocks = buildCompleteBlocks(questions, true);
+  const selectedBlocks: SelectedExamBlock[] = EXAM_BLOCK_NUMBERS.map(
+    (blockNumber) => {
+      const sourceTicketNumber =
+        TICKET_NUMBERS[randomIndex(TICKET_NUMBERS.length, random)]!;
+      return {
+        blockNumber,
+        sourceTicketNumber,
+        questions: blocks.get(blockKey(sourceTicketNumber, blockNumber))!,
+      };
+    },
+  );
+
+  return selectedBlocks.flatMap((block) => block.questions);
 }
 
 export function buildExamAnswers(
@@ -114,39 +132,56 @@ export function selectAdditionalQuestions(
   const excluded = new Set(mainQuestionIds);
   const selected: Question[] = [];
   const requestedTopics = new Set<string>();
-  let selectionMode: 'topic' | 'block-fallback' = 'topic';
+  const usedAdditionalTickets = new Set<number>();
+  const blocks = buildCompleteBlocks(questions, false);
+  const mainQuestions = questions.filter((question) =>
+    excluded.has(question.id),
+  );
+  const requestedBlockNumbers: ExamBlockNumber[] = [];
+
   for (const wrongQuestion of wrongQuestions) {
     const topicIds = wrongQuestion.topicIds ?? [];
     for (const topicId of topicIds) requestedTopics.add(topicId);
-    let candidates = questions.filter(
-      (question) =>
-        !excluded.has(question.id) &&
-        topicIds.length > 0 &&
-        question.topicIds?.some((topicId) => topicIds.includes(topicId)),
-    );
-    if (candidates.length < ADDITIONAL_QUESTIONS_PER_BLOCK) {
-      selectionMode = 'block-fallback';
-      candidates = questions.filter(
-        (question) =>
-          question.blockNumber === wrongQuestion.blockNumber &&
-          !excluded.has(question.id),
-      );
+    const blockNumber = asExamBlockNumber(wrongQuestion.blockNumber);
+    if (!requestedBlockNumbers.includes(blockNumber)) {
+      requestedBlockNumbers.push(blockNumber);
     }
-    if (candidates.length < ADDITIONAL_QUESTIONS_PER_BLOCK) {
+  }
+
+  for (const blockNumber of requestedBlockNumbers) {
+    const mainBlock = validateMainBlock(mainQuestions, blockNumber);
+    const sourceTicketNumber = mainBlock[0]!.ticketNumber;
+    const candidates = TICKET_NUMBERS.flatMap((ticketNumber) => {
+      if (ticketNumber === sourceTicketNumber) return [];
+      const block = blocks.get(blockKey(ticketNumber, blockNumber));
+      if (!block || block.some((question) => excluded.has(question.id))) {
+        return [];
+      }
+      return [{ ticketNumber, questions: block }];
+    });
+    if (candidates.length === 0) {
       throw new Error(
-        `Недостаточно дополнительных вопросов для тематического блока ${wrongQuestion.blockNumber}: требуется 5, доступно ${candidates.length}`,
+        `Нет полного альтернативного блока ${blockNumber} из другого билета`,
       );
     }
-    const blockQuestions = shuffle(candidates, random).slice(
-      0,
-      ADDITIONAL_QUESTIONS_PER_BLOCK,
+    const candidatesWithUnusedTickets = candidates.filter(
+      (candidate) => !usedAdditionalTickets.has(candidate.ticketNumber),
     );
+    const preferredCandidates =
+      candidatesWithUnusedTickets.length > 0
+        ? candidatesWithUnusedTickets
+        : candidates;
+    const chosen =
+      preferredCandidates[randomIndex(preferredCandidates.length, random)]!;
+    const blockQuestions = chosen.questions;
     for (const question of blockQuestions) excluded.add(question.id);
+    usedAdditionalTickets.add(chosen.ticketNumber);
     selected.push(...blockQuestions);
   }
+
   return {
-    questions: shuffle(selected, random),
-    selectionMode,
+    questions: selected,
+    selectionMode: 'block-fallback',
     requestedTopics: [...requestedTopics],
   };
 }
@@ -176,13 +211,88 @@ export function formatExamDuration(seconds: number): string {
   return `${String(Math.floor(safeSeconds / 60)).padStart(2, '0')}:${String(safeSeconds % 60).padStart(2, '0')}`;
 }
 
-function shuffle<T>(items: readonly T[], random: () => number): T[] {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(random() * (index + 1));
-    const current = result[index]!;
-    result[index] = result[swapIndex]!;
-    result[swapIndex] = current;
+function buildCompleteBlocks(
+  questions: readonly Question[],
+  requireCompleteDatabase: boolean,
+): Map<string, Question[]> {
+  const grouped = new Map<string, Question[]>();
+  for (const question of questions) {
+    if (!EXAM_BLOCK_NUMBERS.includes(question.blockNumber as ExamBlockNumber)) {
+      continue;
+    }
+    const key = blockKey(
+      question.ticketNumber,
+      question.blockNumber as ExamBlockNumber,
+    );
+    const group = grouped.get(key) ?? [];
+    group.push(question);
+    grouped.set(key, group);
   }
-  return result;
+
+  const complete = new Map<string, Question[]>();
+  const ticketNumbers = requireCompleteDatabase
+    ? TICKET_NUMBERS
+    : [...new Set(questions.map((question) => question.ticketNumber))];
+  for (const ticketNumber of ticketNumbers) {
+    for (const blockNumber of EXAM_BLOCK_NUMBERS) {
+      const key = blockKey(ticketNumber, blockNumber);
+      const ordered = [...(grouped.get(key) ?? [])].sort(
+        (left, right) => left.questionNumber - right.questionNumber,
+      );
+      const expected = EXPECTED_QUESTION_NUMBERS[blockNumber];
+      const isComplete =
+        ordered.length === ADDITIONAL_QUESTIONS_PER_BLOCK &&
+        ordered.every(
+          (question, index) => question.questionNumber === expected[index],
+        );
+      if (isComplete) {
+        complete.set(key, ordered);
+      } else if (requireCompleteDatabase) {
+        throw new Error(
+          `Повреждена база вопросов: билет ${ticketNumber}, блок ${blockNumber} должен содержать вопросы ${expected.join(', ')}`,
+        );
+      }
+    }
+  }
+  return complete;
+}
+
+function validateMainBlock(
+  mainQuestions: readonly Question[],
+  blockNumber: ExamBlockNumber,
+): Question[] {
+  const block = mainQuestions
+    .filter((question) => question.blockNumber === blockNumber)
+    .sort((left, right) => left.questionNumber - right.questionNumber);
+  const ticketNumbers = new Set(block.map((question) => question.ticketNumber));
+  const expected = EXPECTED_QUESTION_NUMBERS[blockNumber];
+  if (
+    block.length !== ADDITIONAL_QUESTIONS_PER_BLOCK ||
+    ticketNumbers.size !== 1 ||
+    !block.every(
+      (question, index) => question.questionNumber === expected[index],
+    )
+  ) {
+    throw new Error(
+      `Повреждена основная часть экзамена: блок ${blockNumber} не является цельной пятёркой`,
+    );
+  }
+  return block;
+}
+
+function asExamBlockNumber(blockNumber: number): ExamBlockNumber {
+  if (!EXAM_BLOCK_NUMBERS.includes(blockNumber as ExamBlockNumber)) {
+    throw new Error(
+      `Некорректный номер экзаменационного блока: ${blockNumber}`,
+    );
+  }
+  return blockNumber as ExamBlockNumber;
+}
+
+function blockKey(ticketNumber: number, blockNumber: ExamBlockNumber): string {
+  return `${ticketNumber}:${blockNumber}`;
+}
+
+function randomIndex(length: number, random: () => number): number {
+  return Math.min(length - 1, Math.floor(random() * length));
 }

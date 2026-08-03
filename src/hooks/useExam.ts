@@ -32,6 +32,10 @@ export function useExam(allQuestions: Question[]) {
   const [remainingSeconds, setRemainingSeconds] = useState(
     EXAM_DURATION_SECONDS,
   );
+  const [pendingAnswer, setPendingAnswer] = useState<{
+    questionId: string;
+    answerId: number;
+  } | null>(null);
   const processingRef = useRef(false);
   const latestSessionRef = useRef<ActiveExamSession | null>(session);
   const questionsById = useMemo(
@@ -75,6 +79,7 @@ export function useExam(allQuestions: Question[]) {
         includeUnanswered,
       );
       latestSessionRef.current = null;
+      setPendingAnswer(null);
       setSession(null);
       navigate(`/exam/result/${attemptId}`, { replace: true });
     },
@@ -130,6 +135,7 @@ export function useExam(allQuestions: Question[]) {
       };
       await saveExamSession(updated);
       latestSessionRef.current = updated;
+      setPendingAnswer(null);
       setRemainingSeconds(result.additionalDurationSeconds);
       setSession(updated);
       processingRef.current = false;
@@ -227,6 +233,7 @@ export function useExam(allQuestions: Question[]) {
 
   const start = async () => {
     setError(null);
+    setPendingAnswer(null);
     processingRef.current = false;
     const selected = selectExamQuestions(allQuestions);
     const startedAt = new Date();
@@ -254,7 +261,7 @@ export function useExam(allQuestions: Question[]) {
     setSession(newSession);
   };
 
-  const answer = async (answerId: number) => {
+  const answer = (answerId: number) => {
     if (
       !session ||
       currentAnswers?.[examQuestions[session.currentPosition]?.id ?? ''] !==
@@ -263,15 +270,42 @@ export function useExam(allQuestions: Question[]) {
       return;
     const question = examQuestions[session.currentPosition];
     if (!question) return;
+    setPendingAnswer({ questionId: question.id, answerId });
+  };
+
+  const next = async () => {
+    if (!session) return;
+    const question = examQuestions[session.currentPosition];
+    if (!question) return;
+    const confirmedAnswerId = currentAnswers?.[question.id];
+    const pendingAnswerId =
+      pendingAnswer?.questionId === question.id
+        ? pendingAnswer.answerId
+        : undefined;
+
+    if (confirmedAnswerId !== undefined || pendingAnswerId === undefined) {
+      if (session.currentPosition < examQuestions.length - 1) {
+        await goTo(session.currentPosition + 1);
+      }
+      return;
+    }
+
+    const answerId = pendingAnswerId;
     const stageAnswers = { ...currentAnswers, [question.id]: answerId };
+    const nextPosition = Math.min(
+      session.currentPosition + 1,
+      examQuestions.length - 1,
+    );
     const updated: ActiveExamSession = {
       ...session,
       ...(session.stage === 'main'
         ? { mainAnswers: stageAnswers }
         : { additionalAnswers: stageAnswers }),
+      currentPosition: nextPosition,
       remainingSeconds,
       updatedAt: new Date().toISOString(),
     };
+    setPendingAnswer(null);
     latestSessionRef.current = updated;
     setSession(updated);
     await saveExamSession(updated);
@@ -307,6 +341,7 @@ export function useExam(allQuestions: Question[]) {
 
   const goTo = async (position: number) => {
     if (!session || position < 0 || position >= examQuestions.length) return;
+    setPendingAnswer(null);
     const updated = {
       ...session,
       currentPosition: position,
@@ -321,21 +356,35 @@ export function useExam(allQuestions: Question[]) {
   const discard = async () => {
     await clearExamSession();
     latestSessionRef.current = null;
+    setPendingAnswer(null);
     setSession(null);
   };
+
+  const currentQuestion = session
+    ? examQuestions[session.currentPosition]
+    : undefined;
+  const confirmedAnswerId = currentQuestion
+    ? currentAnswers?.[currentQuestion.id]
+    : undefined;
+  const pendingAnswerId =
+    currentQuestion && pendingAnswer?.questionId === currentQuestion.id
+      ? pendingAnswer.answerId
+      : null;
 
   return {
     session,
     examQuestions,
     currentAnswers: currentAnswers ?? {},
-    currentQuestion: session
-      ? examQuestions[session.currentPosition]
-      : undefined,
+    currentQuestion,
+    selectedAnswerId: confirmedAnswerId ?? pendingAnswerId,
+    currentAnswerConfirmed: confirmedAnswerId !== undefined,
+    hasPendingAnswer: pendingAnswerId !== null,
     remainingSeconds,
     loading,
     error,
     start,
     answer,
+    next,
     goTo,
     finish: session ? () => finishStage(session) : async () => undefined,
     discard,
