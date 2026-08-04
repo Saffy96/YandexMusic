@@ -1,8 +1,11 @@
+import type { QuestionProgress } from '../../types/database';
 import type { Question } from '../../types/question';
 
 export type QuestionGroup = {
   name: string;
   questionsCount: number;
+  answeredQuestions: number;
+  wrongAnswers: number;
 };
 
 const TRAMS_GROUP = 'Трамваи';
@@ -10,6 +13,7 @@ const OTHER_GROUP = 'Другие вопросы';
 
 export function getQuestionGroups(
   questions: readonly Question[],
+  progress: readonly QuestionProgress[] = [],
 ): QuestionGroup[] {
   const counts = new Map<string, number>();
   for (const question of questions) {
@@ -30,8 +34,28 @@ export function getQuestionGroups(
   ).length;
   if (otherQuestionsCount > 0) counts.set(OTHER_GROUP, otherQuestionsCount);
 
-  return [...counts.entries()]
-    .map(([name, questionsCount]) => ({ name, questionsCount }))
+  const progressById = new Map(
+    progress.map((record) => [record.questionId, record]),
+  );
+  return [...counts.keys()]
+    .map((name) => {
+      const groupQuestions = questions.filter((question) =>
+        matchesQuestionGroup(question, name),
+      );
+      const records = groupQuestions.flatMap(
+        (question) => progressById.get(question.id) ?? [],
+      );
+      return {
+        name,
+        questionsCount: groupQuestions.length,
+        answeredQuestions: records.filter((record) => record.totalAnswers > 0)
+          .length,
+        wrongAnswers: records.reduce(
+          (total, record) => total + record.wrongAnswers,
+          0,
+        ),
+      };
+    })
     .sort((left, right) => left.name.localeCompare(right.name, 'ru'));
 }
 

@@ -1,9 +1,14 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { db } from '../../db/database';
 import { useStatistics } from '../../hooks/useStatistics';
 import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import type { Question } from '../../types/question';
 import { useReadiness } from '../../features/readiness/useReadiness';
-import { getQuestionGroups } from '../../features/topics/questionGroups';
+import {
+  getQuestionGroups,
+  type QuestionGroup,
+} from '../../features/topics/questionGroups';
 
 const modes = [
   {
@@ -70,7 +75,23 @@ export function HomePage() {
 function HomeContent({ questions }: { questions: Question[] }) {
   const { statistics } = useStatistics(questions);
   const { readiness, error: readinessError } = useReadiness(questions);
-  const questionGroups = getQuestionGroups(questions);
+  const [questionGroups, setQuestionGroups] = useState<QuestionGroup[]>(() =>
+    getQuestionGroups(questions),
+  );
+  useEffect(() => {
+    let active = true;
+    void db.questionProgress
+      .toArray()
+      .then((progress) => {
+        if (active) setQuestionGroups(getQuestionGroups(questions, progress));
+      })
+      .catch(() => {
+        if (active) setQuestionGroups(getQuestionGroups(questions));
+      });
+    return () => {
+      active = false;
+    };
+  }, [questions]);
   const totalQuestions = questions.length || 800;
   const studiedPercent = statistics
     ? Math.round((statistics.studiedQuestions / totalQuestions) * 100)
@@ -209,7 +230,22 @@ function HomeContent({ questions }: { questions: Question[] }) {
               to={`/training/session?source=topic&topic=${encodeURIComponent(group.name)}`}
               className="flex min-h-20 items-center justify-between gap-3 rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 transition hover:border-cyan-500 hover:bg-cyan-50"
             >
-              <span className="font-bold leading-snug">{group.name}</span>
+              <span className="min-w-0">
+                <span className="block font-bold leading-snug">
+                  {group.name}
+                </span>
+                <span className="mt-1 block text-xs text-slate-500">
+                  Решено: {group.answeredQuestions} из {group.questionsCount}
+                  {' · '}
+                  <span
+                    className={
+                      group.wrongAnswers > 0 ? 'text-red-600' : undefined
+                    }
+                  >
+                    Ошибок: {group.wrongAnswers}
+                  </span>
+                </span>
+              </span>
               <span className="shrink-0 rounded-full bg-cyan-100 px-2.5 py-1 text-sm font-black text-cyan-800">
                 {group.questionsCount}
               </span>
