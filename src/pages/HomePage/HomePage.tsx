@@ -3,6 +3,7 @@ import { useStatistics } from '../../hooks/useStatistics';
 import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
 import type { Question } from '../../types/question';
 import { useReadiness } from '../../features/readiness/useReadiness';
+import { getQuestionGroups } from '../../features/topics/questionGroups';
 
 const modes = [
   {
@@ -69,6 +70,7 @@ export function HomePage() {
 function HomeContent({ questions }: { questions: Question[] }) {
   const { statistics } = useStatistics(questions);
   const { readiness, error: readinessError } = useReadiness(questions);
+  const questionGroups = getQuestionGroups(questions);
   const totalQuestions = questions.length || 800;
   const studiedPercent = statistics
     ? Math.round((statistics.studiedQuestions / totalQuestions) * 100)
@@ -191,6 +193,29 @@ function HomeContent({ questions }: { questions: Question[] }) {
             <p className="mt-1 text-slate-500">{mode.text}</p>
           </Link>
         ))}
+      </div>
+      <div className="mt-10">
+        <p className="text-sm font-bold uppercase tracking-widest text-cyan-700">
+          Все вопросы по группам
+        </p>
+        <h2 className="mt-2 text-2xl font-black">Подготовка по темам</h2>
+        <p className="mt-2 text-slate-600">
+          Выберите группу, чтобы последовательно пройти все вопросы по теме.
+        </p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          {questionGroups.map((group) => (
+            <Link
+              key={group.name}
+              to={`/training/session?source=topic&topic=${encodeURIComponent(group.name)}`}
+              className="flex min-h-20 items-center justify-between gap-3 rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 transition hover:border-cyan-500 hover:bg-cyan-50"
+            >
+              <span className="font-bold leading-snug">{group.name}</span>
+              <span className="shrink-0 rounded-full bg-cyan-100 px-2.5 py-1 text-sm font-black text-cyan-800">
+                {group.questionsCount}
+              </span>
+            </Link>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -9,6 +9,7 @@ import {
 } from '../../features/progress/progressService';
 import { usePracticeSession } from '../../features/training/usePracticeSession';
 import { useQuestionDatabase } from '../../features/questions/useQuestionDatabase';
+import { matchesQuestionGroup } from '../../features/topics/questionGroups';
 import { useAutoAdvance } from '../../hooks/useAutoAdvance';
 import type { PracticeSource } from '../../types/database';
 import type { Question } from '../../types/question';
@@ -28,7 +29,7 @@ export function TrainingSessionPage() {
     if (source === 'topic' && topic) {
       setIds(
         database.questions
-          .filter((question) => question.topics.includes(topic))
+          .filter((question) => matchesQuestionGroup(question, topic))
           .map((question) => question.id),
       );
       return;
